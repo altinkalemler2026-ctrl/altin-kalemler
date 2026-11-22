@@ -13215,6 +13215,10 @@ export type Database = {
         Args: { p_role_code: string; p_target_user_id: string }
         Returns: Json
       }
+      assign_vault_memberships: {
+        Args: { p_question_ids: string[] }
+        Returns: Json
+      }
       build_competition_ai_factory_job: {
         Args: { p_dispatch_id: string }
         Returns: Json
@@ -13783,6 +13787,10 @@ export type Database = {
           p_week_from?: number
           p_week_to?: number
         }
+        Returns: Json
+      }
+      preview_vault_assignment: {
+        Args: { p_question_ids: string[] }
         Returns: Json
       }
       recalculate_competition_player_score: {
