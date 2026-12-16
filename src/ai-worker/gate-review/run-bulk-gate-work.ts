@@ -278,6 +278,47 @@ async function completeTask(
   }
 }
 
+/**
+ * R12 — Otomatik düzeltme kancası (yalnız answer/quality kapıları).
+ * Tüm güvenlik koşulları sunucu tarafındadır (migration 193
+ * bulk_gate_otomatik_duzeltme): iki bağımsız kanıt (solver konsensüsü /
+ * iki kör gözlemcinin BİREBİR aynı düzeltme önerisi) + deterministik
+ * yazım-güvenlik kapısı olmadan DB hiçbir içeriği değiştirmez. Bu istemci
+ * yalnız tetikler; EN İYİ ÇABA'dır — hata görevi düşürmez, görev zaten
+ * tamamlanmıştır ve düzeltme sonraki görevde yeniden denenir.
+ */
+async function runAutoFix(
+  client: SupabaseClient,
+  tag: string,
+  stagingId: string,
+  gate: string
+): Promise<void> {
+  if (gate !== "answer" && gate !== "quality") return
+  try {
+    const { data, error } = await callRpc(client, "bulk_gate_otomatik_duzeltme", {
+      p_staging_question_id: stagingId,
+      p_gate: gate,
+    })
+    if (error) {
+      console.error(`${tag} otomatik-düzeltme çağrı hatası: ${mask(error.message)}`)
+      return
+    }
+    const durum =
+      typeof data === "object" && data !== null
+        ? String((data as Record<string, unknown>).durum ?? "?")
+        : "?"
+    if (durum === "uygulandi") {
+      console.log(`${tag} OTOMATİK DÜZELTME uygulandı: ${mask(JSON.stringify(data))}`)
+    } else if (durum !== "kosul-yok") {
+      console.log(`${tag} otomatik-düzeltme: ${durum}`)
+    }
+  } catch (error) {
+    console.error(
+      `${tag} otomatik-düzeltme beklenmedik hata: ${mask(error instanceof Error ? error.message : String(error))}`
+    )
+  }
+}
+
 async function requeueTask(
   client: SupabaseClient,
   workerId: string,
@@ -575,6 +616,9 @@ async function processTask(
 
   // [5/5] RPC gönderimi.
   const { functionName, args: rpcArgs } = toGateRpcArgs(submitParams)
+  // 190 — sunucu tarafı içerik/görev fensi: görev kimliği gönderilir;
+  // RPC anlık içeriği görev planıyla atomik karşılaştırır.
+  rpcArgs.p_task_id = task.task_id
   const { error: submitError } = await callRpc(client, functionName, rpcArgs)
   if (submitError) {
     const message = submitError.message
@@ -590,6 +634,22 @@ async function processTask(
         "Mükerrer gönderim guard'ı: sonuç önceden kaydedilmişti; kayıt korundu."
       )
       console.log(`${tag} sonuç önceden kayıtlı — idempotent tamamlandı.`)
+      await runAutoFix(client, tag, task.staging_question_id, task.gate_key)
+      return
+    }
+    // 190 — içerik/görev fensi: model çağrısı sırasında içerik değiştiyse
+    // veya görev fenslemede düştüyse sonuç YAZILMAMIŞTIR. Retry anlamsız:
+    // 135 onarımı taze anlık görüntüyle yeni görev üretir.
+    if (/content_changed|bulk_gorev_/.test(message)) {
+      await completeTask(
+        client,
+        args.workerId,
+        task.task_id,
+        "failed",
+        "content_changed",
+        `Sunucu fensi: ${mask(message)}`
+      )
+      console.error(`${tag} sunucu fensi — sonuç YAZILMADI (içerik değişmiş olabilir).`)
       return
     }
     const decision = decideTaskFailure({
@@ -621,6 +681,7 @@ async function processTask(
   }
 
   await completeTask(client, args.workerId, task.task_id, "completed", null, null)
+  await runAutoFix(client, tag, task.staging_question_id, task.gate_key)
 
   const evidenceFile = join(
     args.outDir,
