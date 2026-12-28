@@ -248,6 +248,47 @@ describe("mapCandidateGateRun — özet allowlist", () => {
     expect(gate!.fields.find((f) => f.key === "readiness_score")?.value).toBe(12)
   })
 
+  it("readiness engelleri DB'deki NESNE dizisinden metne indirgenir", () => {
+    const gate = mapCandidateGateRun("readiness", {
+      readiness_status: "human_review_required",
+      readiness_score: 0.4,
+      blocking_reasons: [
+        {
+          code: "curriculum_fit_not_passed",
+          status: "topic_mismatch",
+          message: "Curriculum fit verification has not passed.",
+        },
+        {
+          code: "solve_time_verification_not_passed",
+          status: "waiting_reviewer_1",
+          message: "Question-specific solve-time verification has not passed.",
+        },
+      ],
+    })
+    expect(gate!.fields.find((f) => f.key === "blocking_reasons")?.value).toEqual([
+      "curriculum_fit_not_passed (topic_mismatch)",
+      "solve_time_verification_not_passed (waiting_reviewer_1)",
+    ])
+  })
+
+  it("engel girdisi bilinmeyen tiplerde boş liste olur (engel uydurulmaz)", () => {
+    const gate = mapCandidateGateRun("readiness", {
+      blocking_reasons: [null, 42, { status: "topic_mismatch" }, { code: "" }],
+    })
+    expect(gate!.fields.find((f) => f.key === "blocking_reasons")?.value).toEqual([])
+  })
+
+  it("soru kalitesi konsensüs skoru sayı olarak taşınır (metne düşmez)", () => {
+    const gate = mapCandidateGateRun("questionQuality", {
+      status: "verified",
+      consensus_quality_score: 0.95,
+      minimum_confidence: 0.9,
+    })
+    expect(
+      gate!.fields.find((f) => f.key === "consensus_quality_score")?.value
+    ).toBe(0.95)
+  })
+
   it("null/geçersiz girdi null döndürür", () => {
     expect(mapCandidateGateRun("finalReview", null)).toBeNull()
     expect(mapCandidateGateRun("finalReview", "x")).toBeNull()

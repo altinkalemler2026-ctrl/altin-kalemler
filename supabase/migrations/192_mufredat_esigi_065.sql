@@ -264,10 +264,62 @@ GRANT EXECUTE
   TO authenticated, service_role;
 
 -- 2) Parametre varsayılanları (panel/etkileşim yolu eşiksiz çağırır).
-ALTER FUNCTION public.start_curriculum_fit_verification(uuid, numeric)
-  DEFAULT 0.65;
-ALTER FUNCTION private.start_curriculum_fit_verification(uuid, numeric)
-  DEFAULT 0.65;
+-- AK-09 ZORUNLU SAPMA (bug fix): "ALTER FUNCTION ... DEFAULT" PostgreSQL
+-- sözdizimi DEĞİLDİR (hiçbir PG sürümünde çalışmaz; taze zincirde
+-- 268. satırda CHAIN_FAIL ölçüldü). PG mevcut fonksiyonun parametre
+-- varsayılanını sonradan değiştirmeye izin vermez (CREATE OR REPLACE de
+-- değiştirmez). TASLAK NİYETİ (eşiksiz çağrı → 0.90 yerine 0.65) tek
+-- argümanlı overload sarmalayıcılarla birebir sağlanır: birebir-arity
+-- eşleşmesi varsayılan-tamamlamalı iki-argümanlı adaydan önceliklidir,
+-- dolayısıyla tüm "eşiksiz" çağrılar artık 0.65 görür; açık iki
+-- argümanlı çağrılar etkilenmez. Güvenlik nitelikleri 034'teki
+-- hedeflerle birebir kopyalanmıştır (public INVOKER, private DEFINER,
+-- search_path='').
+CREATE OR REPLACE FUNCTION public.start_curriculum_fit_verification(
+  p_staging_question_id uuid
+)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+  SELECT public.start_curriculum_fit_verification(
+    p_staging_question_id,
+    0.65::numeric
+  );
+$$;
+
+REVOKE ALL
+  ON FUNCTION public.start_curriculum_fit_verification(uuid)
+  FROM PUBLIC, anon;
+
+GRANT EXECUTE
+  ON FUNCTION public.start_curriculum_fit_verification(uuid)
+  TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.start_curriculum_fit_verification(
+  p_staging_question_id uuid
+)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT private.start_curriculum_fit_verification(
+    p_staging_question_id,
+    0.65::numeric
+  );
+$$;
+
+REVOKE ALL
+  ON FUNCTION private.start_curriculum_fit_verification(uuid)
+  FROM PUBLIC, anon;
+
+GRANT EXECUTE
+  ON FUNCTION private.start_curriculum_fit_verification(uuid)
+  TO authenticated, service_role;
 
 -- 3) Koşumda açık curriculum run'larının eşiği güncellenir
 --    (konsensüs run.minimum_confidence'ı okur). verified / insan

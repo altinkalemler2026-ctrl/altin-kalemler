@@ -263,7 +263,12 @@ BEGIN
                    v_r1.metadata -> 'duzeltme_onerisi');
   v_c2 := coalesce(v_r2.metadata -> 'client_reply' -> 'duzeltmeOnerisi',
                    v_r2.metadata -> 'duzeltme_onerisi');
-  IF jsonb_typeof(v_c1) <> 'object' OR jsonb_typeof(v_c2) <> 'object'
+  -- NULL-GUVENLI: bir oneri NULL ise jsonb_typeof(NULL)=NULL ve 'NULL <> object'
+  -- IFadesi NULL (TRUE degil) olur; OR zinciri NULL kalip guard ATLANIRDA (fail-open).
+  -- IS NULL / IS DISTINCT FROM bunu kapatir.
+  IF v_c1 IS NULL OR v_c2 IS NULL
+     OR jsonb_typeof(v_c1) IS DISTINCT FROM 'object'
+     OR jsonb_typeof(v_c2) IS DISTINCT FROM 'object'
      OR v_c1 = '{}'::jsonb OR v_c2 = '{}'::jsonb THEN
     RETURN jsonb_build_object('durum','kosul-saglanmadi','neden','duzeltme-onerisi-yok');
   END IF;
@@ -303,6 +308,14 @@ BEGIN
     END IF;
     v_alanlar := v_alanlar || jsonb_build_object(v_k, jsonb_build_object('eski', v_eski, 'yeni', v_yeni));
   END LOOP;
+
+  -- FAIL-CLOSED geri-cekilmez emniyet: dongu HIC alan toplamadiysa (or. v_c1 NULL
+  -- iken yukaridaki guard bir sekilde atlanirsa jsonb_object_keys(NULL) 0 satir
+  -- dondurur) ASLA 'verified'e gecme; kosul-yok don. Bos-uygulama imkansizlasir.
+  -- v_alanlar bos nesne olarak baslar ('{}'), dolayisiyla kontrol de '{}' ile.
+  IF v_alanlar = '{}'::jsonb THEN
+    RETURN jsonb_build_object('durum','kosul-saglanmadi','neden','uygulanacak-alan-yok');
+  END IF;
 
   PERFORM set_config('app.otomatik_duzeltme', 'on', true);
   UPDATE public.ai_question_staging

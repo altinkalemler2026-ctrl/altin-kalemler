@@ -526,13 +526,39 @@ const STRING_OR_NUMBER_KEYS: ReadonlySet<string> = new Set([
   "recommended_race_limit_seconds",
   "human_total_seconds",
   "consensus_originality_score",
+  "consensus_quality_score",
   "readiness_score",
 ])
 
-const STRING_ARRAY_KEYS: ReadonlySet<string> = new Set(["blocking_reasons"])
+/**
+ * Readiness engel listesi → metin listesi.
+ *
+ * DB'de `blocking_reasons` bir NESNE dizisidir
+ * (`{code, status, message}`); panel metin listesi taşıdığı için engel
+ * kodu, varsa kapı durumuyla birlikte tek satıra indirgenir. Düz metin
+ * dizisi de (eski kayıtlar) aynen korunur. Bilinmeyen girdi atlanır;
+ * engel SAYISI veya içeriği uydurulmaz.
+ */
+function asBlockerList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const entry of value) {
+    if (typeof entry === "string") {
+      if (entry.length > 0) out.push(entry)
+      continue
+    }
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue
+    const obj = entry as Record<string, unknown>
+    const code = asString(obj.code)
+    if (!code) continue
+    const status = asString(obj.status)
+    out.push(status ? `${code} (${status})` : code)
+  }
+  return out
+}
 
 function mapGateFieldValue(key: string, value: unknown): GateField["value"] {
-  if (STRING_ARRAY_KEYS.has(key)) return asStringArray(value)
+  if (key === "blocking_reasons") return asBlockerList(value)
   if (STRING_OR_NUMBER_KEYS.has(key)) return asNumber(value)
   return asString(value)
 }

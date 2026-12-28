@@ -1,0 +1,403 @@
+-- ============================================================
+-- 173 — Aday düzeyi düzeltme isteği (operatör → öğretmen, CEO köprüsü)
+--
+-- Gereksinim (QA 2026-12-03):
+--   1. "Düzeltme iste" nihai KARARDAN bağımsızdır: aday `validating`
+--      iken de yetkili operatör bir düzeltme notu kaydedebilir. Adayın
+--      metni, durumu veya denetim sonuçları BU İŞLEM YÜZÜNDEN değişmez
+--      (ai_question_staging'e hiç yazılmaz).
+--   2. İstek; talep (question_generation_requests), aday (staging) ve
+--      içerik sürümü (sha256 kısa özeti) ile bağlıdır.
+--   3. Tek açık istek sözleşmesi: aynı aday için açık (recorded/dispatched)
+--      en fazla bir istek vardır — tekrar denemesi ikinci isteği üretmez.
+--   4. CEO yönlendirmesi MEVCUT talep-CEO kartı üzerinden yapılır; kart
+--      engelliyse istek YİNE KAYDEDİLİR (kaybolmaz), gönderim sonraya
+--      kalır. Gerçek görev kimliği yalnız gönderim gerçekleşince yazılır.
+--   5. Öğretmen yanıtı ayrı alanlardadır ve YALNIZ yanıt-giriş RPC'si ile
+--      doldurulur; karar geçmişindeki operatör notlarından asla türemez.
+--      Kabul kararı operatördedir (bu migration kabul YAZMAZ).
+--
+-- Desen 170 (plan-CEO bağı) ile birebir aynıdır: fail-closed yetki,
+-- security definer RPC, idempotente bağlama.
+-- ============================================================
+
+create table if not exists public.candidate_correction_requests (
+  id uuid primary key default gen_random_uuid(),
+
+  staging_question_id uuid not null
+    references public.ai_question_staging(id)
+    on delete cascade,
+
+  generation_request_id uuid
+    references public.question_generation_requests(id)
+    on delete set null,
+
+  -- İçerik sürümü: soru gövdesi + şıklar + doğru cevap + çözüm jsonb
+  -- özeti. Öğretmen yanıtı hangi sürüme ait, izlenir.
+  content_version text not null,
+
+  note text not null,
+
+  requested_by uuid,
+
+  status text not null default 'recorded',
+
+  -- Yönlendirme bilgisi (yalnız dispatch RPC'si yazar)
+  ceo_card_task_id text,
+  ceo_dispatch_ref jsonb not null default '{}'::jsonb,
+  ceo_reason text,
+
+  -- Öğretmen yanıtı (yalnız yanıt-giriş RPC'si yazar; operatör
+  -- karar notlarıyla karışmaz)
+  teacher_response jsonb,
+
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  constraint candidate_correction_status_check
+    check (status in ('recorded', 'dispatched', 'answered')),
+
+  constraint candidate_correction_note_check
+    check (length(btrim(note)) >= 5),
+
+  constraint candidate_correction_dispatch_check
+    check (
+      status <> 'dispatched'
+      or coalesce(ceo_dispatch_ref ->> 'task_id', '') <> ''
+    ),
+
+  constraint candidate_correction_answered_check
+    check (
+      (status = 'answered' and teacher_response is not null)
+      or (status <> 'answered')
+    )
+);
+
+-- Tek AÇIK istek sözleşmesi: aynı aday için ikinci açık istek açılamaz.
+create unique index if not exists candidate_correction_one_open_idx
+  on public.candidate_correction_requests (staging_question_id)
+  where status in ('recorded', 'dispatched');
+
+create index if not exists candidate_correction_candidate_idx
+  on public.candidate_correction_requests (staging_question_id, created_at desc);
+
+drop trigger if exists trigger_candidate_correction_requests_set_updated_at
+  on public.candidate_correction_requests;
+create trigger trigger_candidate_correction_requests_set_updated_at
+  before update on public.candidate_correction_requests
+  for each row execute function public.set_updated_at();
+
+-- ------------------------------------------------------------
+-- RLS: yazmalar yalnız security definer RPC'lerden; panel kullanıcıları
+-- yönetim izinleriyle okur (045 kalıbı).
+-- ------------------------------------------------------------
+alter table public.candidate_correction_requests enable row level security;
+
+drop policy if exists "question admins read candidate corrections"
+  on public.candidate_correction_requests;
+create policy "question admins read candidate corrections"
+  on public.candidate_correction_requests for select
+  to authenticated
+  using (
+    private.current_user_has_admin_permission('questions.view')
+    or private.current_user_has_admin_permission('questions.approve')
+    or private.current_user_has_admin_permission('ai.manage')
+  );
+
+-- ============================================================
+-- RPC 1 — düzeltme isteğini KAYDET (idempotent, aday durumunu değiştirmez)
+-- ============================================================
+create or replace function public.admin_record_candidate_correction_request(
+  p_staging_question_id uuid,
+  p_note text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  v_staging public.ai_question_staging%rowtype;
+  v_existing public.candidate_correction_requests%rowtype;
+  v_row public.candidate_correction_requests%rowtype;
+  v_content_version text;
+  v_request_id uuid;
+  v_card_ref text;
+  v_note text := btrim(coalesce(p_note, ''));
+begin
+  -- Yetki (fail-closed): service_role VEYA operatör izinleri.
+  IF COALESCE(auth.role(), '') <> 'service_role'
+     AND NOT (
+       private.current_user_has_admin_permission('ai.manage')
+       OR private.current_user_has_admin_permission('questions.approve')
+     )
+  THEN
+    RAISE EXCEPTION 'yetki_yetersiz';
+  END IF;
+
+  IF length(v_note) < 5 THEN
+    RAISE EXCEPTION 'duzeltme_notu_cok_kisa';
+  END IF;
+  IF length(v_note) > 2000 THEN
+    RAISE EXCEPTION 'duzeltme_notu_uzun';
+  END IF;
+
+  SELECT * INTO v_staging
+  FROM public.ai_question_staging
+  WHERE id = p_staging_question_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'aday_bulunamadi';
+  END IF;
+
+  -- Kapalı karar zinciri: reddedilen/yerleşen aday için istek açılmaz.
+  IF v_staging.staging_status IN ('rejected', 'promoted') THEN
+    RAISE EXCEPTION 'aday_karari_kapanmis';
+  END IF;
+
+  -- İçerik sürümü (yalnız OK): gövde + şıklar + cevap + çözüm.
+  SELECT left(encode(extensions.digest(
+    coalesce(v_staging.question_text, '') || '|' ||
+    coalesce(v_staging.option_a, '') || '|' ||
+    coalesce(v_staging.option_b, '') || '|' ||
+    coalesce(v_staging.option_c, '') || '|' ||
+    coalesce(v_staging.option_d, '') || '|' ||
+    coalesce(v_staging.option_e, '') || '|' ||
+    coalesce(v_staging.proposed_correct_answer, '') || '|' ||
+    coalesce(v_staging.metadata ->> 'solution', ''),
+    'sha256'), 'hex'), 16)
+  INTO v_content_version;
+
+  v_request_id := nullif(v_staging.metadata ->> 'generation_request_id', '')::uuid;
+
+  -- Bağlı CEO kartı (170 metadata'sı) panel RLS'inden okunamaz; SECURITY
+  -- DEFINER RPC burada taşır (yalnız gösterim/yönlendirme hedefi).
+  SELECT nullif(q.metadata ->> 'ceo_task_id', '')
+  INTO v_card_ref
+  FROM public.question_generation_requests q
+  WHERE q.id = v_request_id;
+
+  -- Tek açık istek sözleşmesi: varsa mevcut döner, YENİ satır yazılmaz.
+  SELECT * INTO v_existing
+  FROM public.candidate_correction_requests
+  WHERE staging_question_id = p_staging_question_id
+    AND status IN ('recorded', 'dispatched')
+  ORDER BY created_at DESC
+  FOR UPDATE;
+
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'ok', true,
+      'already', true,
+      'request_id', v_existing.id,
+      'status', v_existing.status,
+      'content_version', v_existing.content_version,
+      'note', v_existing.note,
+      'generation_request_id', v_existing.generation_request_id,
+      'ceo_card_task_id', coalesce(v_existing.ceo_card_task_id, v_card_ref),
+      -- Ham metadata referansı ("uuid|ANAHTAR"): yönlendirme her zaman bundan
+      -- yapılır; görüntüleme etiketi (ceo_card_task_id) ondan türetilir.
+      'ceo_card_ref', coalesce(v_card_ref, v_existing.ceo_card_task_id),
+      'ceo_dispatch_ref', v_existing.ceo_dispatch_ref,
+      'ceo_reason', v_existing.ceo_reason
+    );
+  END IF;
+
+  -- ÖNEMLİ: ai_question_staging'e HİÇ yazılmaz — adayın metni, durumu ve
+  -- denetim sonuçları bu işlemle değişmez.
+  INSERT INTO public.candidate_correction_requests (
+    staging_question_id,
+    generation_request_id,
+    content_version,
+    note,
+    requested_by,
+    status
+  ) VALUES (
+    p_staging_question_id,
+    v_request_id,
+    v_content_version,
+    v_note,
+    auth.uid(),
+    'recorded'
+  )
+  RETURNING * INTO v_row;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'already', false,
+    'request_id', v_row.id,
+    'status', v_row.status,
+    'content_version', v_row.content_version,
+    'note', v_row.note,
+    'generation_request_id', v_row.generation_request_id,
+    'ceo_card_task_id', v_card_ref,
+    'ceo_card_ref', v_card_ref
+  );
+end;
+$$;
+
+-- ============================================================
+-- RPC 2 — CEO yönlendirme SONUCUNU işle (panel server action çağırır)
+--   recorded -> recorded  : gerekçe güncellenir (CEO engeli devam ediyor)
+--   recorded -> dispatched: gerçek görev kimliğiyle (task_id zorunlu)
+-- ============================================================
+create or replace function public.admin_update_candidate_correction_dispatch(
+  p_request_id uuid,
+  p_status text,
+  p_ceo_card_task_id text,
+  p_ceo_dispatch_ref jsonb,
+  p_reason text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  v_row public.candidate_correction_requests%rowtype;
+begin
+  IF COALESCE(auth.role(), '') <> 'service_role'
+     AND NOT (
+       private.current_user_has_admin_permission('ai.manage')
+       OR private.current_user_has_admin_permission('questions.approve')
+     )
+  THEN
+    RAISE EXCEPTION 'yetki_yetersiz';
+  END IF;
+
+  IF p_status NOT IN ('recorded', 'dispatched') THEN
+    RAISE EXCEPTION 'gecersiz_yonlendirme_durumu';
+  END IF;
+
+  SELECT * INTO v_row
+  FROM public.candidate_correction_requests
+  WHERE id = p_request_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'duzeltme_istegi_bulunamadi';
+  END IF;
+
+  -- Yalnız açık ve henüz gönderilmemiş istek yönlendirilir; dispatched ve
+  -- answered satırlarında durum geri alınmaz (CEO çift görev açamaz).
+  IF v_row.status <> 'recorded' THEN
+    RETURN jsonb_build_object(
+      'ok', true, 'changed', false,
+      'status', v_row.status,
+      'ceo_card_task_id', v_row.ceo_card_task_id,
+      'ceo_dispatch_ref', v_row.ceo_dispatch_ref
+    );
+  END IF;
+
+  IF p_status = 'dispatched'
+     AND coalesce(p_ceo_dispatch_ref ->> 'task_id', '') = ''
+  THEN
+    RAISE EXCEPTION 'gorev_kimliği_zorunlu';
+  END IF;
+
+  UPDATE public.candidate_correction_requests
+  SET status = p_status,
+      ceo_card_task_id = coalesce(p_ceo_card_task_id, ceo_card_task_id),
+      ceo_dispatch_ref = CASE
+        WHEN p_status = 'dispatched' THEN coalesce(p_ceo_dispatch_ref, '{}'::jsonb)
+        ELSE ceo_dispatch_ref
+      END,
+      ceo_reason = p_reason
+  WHERE id = p_request_id
+  RETURNING * INTO v_row;
+
+  RETURN jsonb_build_object(
+    'ok', true, 'changed', true,
+    'status', v_row.status,
+    'ceo_card_task_id', v_row.ceo_card_task_id,
+    'ceo_dispatch_ref', v_row.ceo_dispatch_ref,
+    'ceo_reason', v_row.ceo_reason
+  );
+end;
+$$;
+
+-- ============================================================
+-- RPC 3 — ÖĞRETMEN YANITINI işle (dönüş yolu)
+--   Yalnız bu RPC teacher_response yazar; alanlar CEO/öğretmen hattından
+--   gelir. Operatör karar notlarıyla asla karışmaz. Kabul kararı
+--   operatördedir: bu RPC sorunun metnini değiştirmez.
+-- ============================================================
+create or replace function public.admin_record_correction_teacher_response(
+  p_request_id uuid,
+  p_original_phrase text,
+  p_proposed_phrase text,
+  p_teacher_note text,
+  p_task_id text,
+  p_answered_by text,
+  p_source text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  v_row public.candidate_correction_requests%rowtype;
+begin
+  IF COALESCE(auth.role(), '') <> 'service_role'
+     AND NOT private.current_user_has_admin_permission('ai.manage')
+  THEN
+    RAISE EXCEPTION 'yetki_yetersiz';
+  END IF;
+
+  IF btrim(coalesce(p_proposed_phrase, '')) = '' THEN
+    RAISE EXCEPTION 'onerilen_ifade_bos_olamaz';
+  END IF;
+
+  SELECT * INTO v_row
+  FROM public.candidate_correction_requests
+  WHERE id = p_request_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'duzeltme_istegi_bulunamadi';
+  END IF;
+
+  IF v_row.status = 'answered' THEN
+    RETURN jsonb_build_object(
+      'ok', true, 'already', true,
+      'request_id', v_row.id,
+      'teacher_response', v_row.teacher_response
+    );
+  END IF;
+
+  UPDATE public.candidate_correction_requests
+  SET status = 'answered',
+      teacher_response = jsonb_build_object(
+        'original_phrase', coalesce(p_original_phrase, ''),
+        'proposed_phrase', btrim(p_proposed_phrase),
+        'teacher_note', coalesce(btrim(p_teacher_note), ''),
+        'task_id', coalesce(btrim(p_task_id), ''),
+        'answered_by', coalesce(btrim(p_answered_by), 'bilinmiyor'),
+        'source', coalesce(nullif(btrim(p_source), ''), 'ceo'),
+        'answered_at', now()
+      )
+  WHERE id = p_request_id
+  RETURNING * INTO v_row;
+
+  RETURN jsonb_build_object(
+    'ok', true, 'already', false,
+    'request_id', v_row.id,
+    'status', v_row.status,
+    'teacher_response', v_row.teacher_response
+  );
+end;
+$$;
+
+revoke all on function public.admin_record_candidate_correction_request(uuid, text) from public;
+revoke all on function public.admin_update_candidate_correction_dispatch(uuid, text, text, jsonb, text) from public;
+revoke all on function public.admin_record_correction_teacher_response(uuid, text, text, text, text, text, text) from public;
+grant execute on function public.admin_record_candidate_correction_request(uuid, text) to authenticated, service_role;
+grant execute on function public.admin_update_candidate_correction_dispatch(uuid, text, text, jsonb, text) to authenticated, service_role;
+grant execute on function public.admin_record_correction_teacher_response(uuid, text, text, text, text, text, text) to authenticated, service_role;
+
+comment on table public.candidate_correction_requests is
+  'Aday düzeyi düzeltme isteği (173): talep+aday+içerik sürümüyle bağlı, tek açık istek, CEO kartı üzerinden öğretmen yönlendirmesi, ayrı öğretmen yanıtı alanı.';
+comment on column public.candidate_correction_requests.teacher_response is
+  'Yalnız admin_record_correction_teacher_response yazar. Operatör karar notu DEĞİLDİR; kabul kararı operatördedir.';
