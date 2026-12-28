@@ -65,6 +65,12 @@
 
 BEGIN;
 
+-- 168'in eski default-privilege kalıntısını temizle.
+-- 171 final matrisi anon'un public tablolarda sıfır hakkını zorunlu kılar.
+-- 196 bunu gelecekteki varsayılanlar için ayrıca tekrarlar.
+REVOKE ALL ON TABLE public.human_review_assignments
+  FROM public, anon, authenticated;
+
 -- ------------------------------------------------------------
 -- GUARD_171 — ön koşul zinciri
 -- ------------------------------------------------------------
