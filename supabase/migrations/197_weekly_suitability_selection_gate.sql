@@ -43,6 +43,12 @@
 
 BEGIN;
 
+-- Eski kurulumlarda eğitim seçimi RPC'si PUBLIC üzerinden anon'a
+-- miras kalmış olabilir. authenticated uygulama erişimi korunur.
+REVOKE ALL ON FUNCTION
+  public.select_training_questions(uuid, integer, uuid, uuid)
+  FROM PUBLIC, anon;
+
 -- ------------------------------------------------------------
 -- GUARD_197 — ön koşul zinciri
 -- ------------------------------------------------------------
