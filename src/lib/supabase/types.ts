@@ -13131,67 +13131,6 @@ export type Database = {
           },
         ]
       }
-      pg_stat_statements: {
-        Row: {
-          calls: number | null
-          dbid: unknown
-          jit_deform_count: number | null
-          jit_deform_time: number | null
-          jit_emission_count: number | null
-          jit_emission_time: number | null
-          jit_functions: number | null
-          jit_generation_time: number | null
-          jit_inlining_count: number | null
-          jit_inlining_time: number | null
-          jit_optimization_count: number | null
-          jit_optimization_time: number | null
-          local_blk_read_time: number | null
-          local_blk_write_time: number | null
-          local_blks_dirtied: number | null
-          local_blks_hit: number | null
-          local_blks_read: number | null
-          local_blks_written: number | null
-          max_exec_time: number | null
-          max_plan_time: number | null
-          mean_exec_time: number | null
-          mean_plan_time: number | null
-          min_exec_time: number | null
-          min_plan_time: number | null
-          minmax_stats_since: string | null
-          plans: number | null
-          query: string | null
-          queryid: number | null
-          rows: number | null
-          shared_blk_read_time: number | null
-          shared_blk_write_time: number | null
-          shared_blks_dirtied: number | null
-          shared_blks_hit: number | null
-          shared_blks_read: number | null
-          shared_blks_written: number | null
-          stats_since: string | null
-          stddev_exec_time: number | null
-          stddev_plan_time: number | null
-          temp_blk_read_time: number | null
-          temp_blk_write_time: number | null
-          temp_blks_read: number | null
-          temp_blks_written: number | null
-          toplevel: boolean | null
-          total_exec_time: number | null
-          total_plan_time: number | null
-          userid: unknown
-          wal_bytes: number | null
-          wal_fpi: number | null
-          wal_records: number | null
-        }
-        Relationships: []
-      }
-      pg_stat_statements_info: {
-        Row: {
-          dealloc: number | null
-          stats_reset: string | null
-        }
-        Relationships: []
-      }
       question_publication_overview: {
         Row: {
           approval_status: string | null
@@ -14040,7 +13979,6 @@ export type Database = {
         Args: { p_question_id: string; p_reason: string }
         Returns: Json
       }
-      dearmor: { Args: { "": string }; Returns: string }
       decide_teacher_review: {
         Args: {
           p_correction_proposal_id?: string
@@ -14091,8 +14029,6 @@ export type Database = {
         Args: { p_competition_id: string }
         Returns: undefined
       }
-      gen_random_uuid: { Args: never; Returns: string }
-      gen_salt: { Args: { "": string }; Returns: string }
       get_ai_generation_retry_requirement: {
         Args: { p_ai_job_id: string }
         Returns: Json
@@ -14390,24 +14326,6 @@ export type Database = {
       normalize_excel_secondary_question_type: {
         Args: { p_value: string }
         Returns: string
-      }
-      pg_stat_statements: {
-        Args: { showtext: boolean }
-        Returns: Record<string, unknown>[]
-      }
-      pg_stat_statements_info: { Args: never; Returns: Record<string, unknown> }
-      pg_stat_statements_reset: {
-        Args: {
-          dbid?: unknown
-          minmax_only?: boolean
-          queryid?: number
-          userid?: unknown
-        }
-        Returns: string
-      }
-      pgp_armor_headers: {
-        Args: { "": string }
-        Returns: Record<string, unknown>[]
       }
       place_question_in_weekly_vault: {
         Args: {
@@ -15013,22 +14931,6 @@ export type Database = {
         }
         Returns: Json
       }
-      uuid_generate_v1: { Args: never; Returns: string }
-      uuid_generate_v1mc: { Args: never; Returns: string }
-      uuid_generate_v3: {
-        Args: { name: string; namespace: string }
-        Returns: string
-      }
-      uuid_generate_v4: { Args: never; Returns: string }
-      uuid_generate_v5: {
-        Args: { name: string; namespace: string }
-        Returns: string
-      }
-      uuid_nil: { Args: never; Returns: string }
-      uuid_ns_dns: { Args: never; Returns: string }
-      uuid_ns_oid: { Args: never; Returns: string }
-      uuid_ns_url: { Args: never; Returns: string }
-      uuid_ns_x500: { Args: never; Returns: string }
       vault_plan_effective_first_i: {
         Args: {
           p_grade: number
