@@ -84,6 +84,34 @@ BEGIN
 END
 $seq$;
 
+-- Eski yığınlarda 168 dışındaki tablolar da PUBLIC/anon default
+-- ayrıcalığıyla damgalanmış olabilir. Yalnız PUBLIC ve anon temizlenir;
+-- authenticated'a açıkça verilmiş uygulama hakları korunur.
+DO $legacy_acl$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT c.oid, n.nspname, c.relname
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public'
+       AND c.relkind IN ('r', 'p', 'v', 'm')
+       AND (
+         has_table_privilege('anon', c.oid, 'SELECT')
+         OR has_table_privilege('anon', c.oid, 'INSERT')
+         OR has_table_privilege('anon', c.oid, 'UPDATE')
+         OR has_table_privilege('anon', c.oid, 'DELETE')
+         OR has_table_privilege('anon', c.oid, 'TRUNCATE')
+       )
+  LOOP
+    EXECUTE format(
+      'REVOKE ALL ON TABLE %I.%I FROM PUBLIC, anon',
+      r.nspname, r.relname
+    );
+  END LOOP;
+END
+$legacy_acl$;
+
 INSERT INTO supabase_migrations.schema_migrations (version, name, statements)
 SELECT '196', '196_sec3_human_review_acl_fix', NULL
  WHERE NOT EXISTS (
