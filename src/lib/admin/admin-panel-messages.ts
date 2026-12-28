@@ -32,6 +32,24 @@ export const ADMIN_DASHBOARD_MESSAGES = {
 
 export const ADMIN_NAV_ITEMS = [
   {
+    title: "Üretim Planlayıcı",
+    description:
+      "Kasa stok ihtiyacını önizleyin ve üretim kapsamını seçin (salt-okunur önizleme).",
+    href: "/admin/uretim-planlayici",
+  },
+  {
+    title: "Üretim Talepleri",
+    description:
+      "Üretim taleplerinin onay, dağıtım, iş ve paket durumlarını izleyin (salt okunur).",
+    href: "/admin/uretim-talepleri",
+  },
+  {
+    title: "Haftalık Kasa Görünümü",
+    description:
+      "Akademik yıl → sınıf → ders → hafta → Kolay/Orta/Zor kasa görünümü (salt okunur).",
+    href: "/admin/haftalik-kasa",
+  },
+  {
     title: "Soru Bankası",
     description: "Yayındaki soruları listele, filtrele ve görüntüle (salt okunur).",
     href: "/admin/questions",
@@ -74,6 +92,17 @@ export const ADMIN_NAV_ITEMS = [
     href: "/admin/audit",
   },
 ] as const
+
+export const ADMIN_URETIM_TALEPLERI_MESSAGES = {
+  title: "Üretim Talepleri",
+  subtitle:
+    "Talep → onay → dağıtım → iş → aday paketi bağlantıları (salt-okunur izleme).",
+  empty: "Henüz üretim talebi yok. Üretim Planlayıcı'dan kapsam seçip önizleme hesaplayabilirsiniz.",
+  noPermission: "Bu listeyi görüntülemek için gerekli yetkiniz yok.",
+  loadError: "Talep listesi şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
+  backToAdmin: "Panele dön",
+  openPlanner: "Üretim Planlayıcı",
+} as const
 
 export const ADMIN_QUESTIONS_MESSAGES = {
   title: "Soru Bankası",
