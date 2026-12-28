@@ -334,6 +334,194 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_toplu_denetim_isi_kalemleri: {
+        Row: {
+          aday_kodu: string | null
+          batch_id: string | null
+          created_at: string
+          deneme: number
+          detay: string | null
+          durum: string
+          id: number
+          islendigi_at: string | null
+          job_id: string
+          lease_expires_at: string | null
+          sira: number
+          staging_question_id: string
+        }
+        Insert: {
+          aday_kodu?: string | null
+          batch_id?: string | null
+          created_at?: string
+          deneme?: number
+          detay?: string | null
+          durum?: string
+          id?: never
+          islendigi_at?: string | null
+          job_id: string
+          lease_expires_at?: string | null
+          sira: number
+          staging_question_id: string
+        }
+        Update: {
+          aday_kodu?: string | null
+          batch_id?: string | null
+          created_at?: string
+          deneme?: number
+          detay?: string | null
+          durum?: string
+          id?: never
+          islendigi_at?: string | null
+          job_id?: string
+          lease_expires_at?: string | null
+          sira?: number
+          staging_question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_toplu_denetim_isi_kalemleri_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "admin_toplu_denetim_isleri"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_toplu_denetim_isleri: {
+        Row: {
+          atlanan: number
+          baslangic_at: string | null
+          bitis_at: string | null
+          created_at: string
+          devam_at: string | null
+          durum: string
+          duzeltme_notu: string | null
+          ek_sayilar: Json
+          filtreler: Json
+          grup: string
+          grup_buyuklugu: number
+          hata: number
+          id: string
+          islenen: number
+          kota_mesaji: string | null
+          kuyruk: string
+          model: string
+          olusturan: string
+          son_mesaj: string | null
+          toplam: number
+          tur: string
+        }
+        Insert: {
+          atlanan?: number
+          baslangic_at?: string | null
+          bitis_at?: string | null
+          created_at?: string
+          devam_at?: string | null
+          durum?: string
+          duzeltme_notu?: string | null
+          ek_sayilar?: Json
+          filtreler?: Json
+          grup: string
+          grup_buyuklugu?: number
+          hata?: number
+          id?: string
+          islenen?: number
+          kota_mesaji?: string | null
+          kuyruk?: string
+          model?: string
+          olusturan: string
+          son_mesaj?: string | null
+          toplam?: number
+          tur: string
+        }
+        Update: {
+          atlanan?: number
+          baslangic_at?: string | null
+          bitis_at?: string | null
+          created_at?: string
+          devam_at?: string | null
+          durum?: string
+          duzeltme_notu?: string | null
+          ek_sayilar?: Json
+          filtreler?: Json
+          grup?: string
+          grup_buyuklugu?: number
+          hata?: number
+          id?: string
+          islenen?: number
+          kota_mesaji?: string | null
+          kuyruk?: string
+          model?: string
+          olusturan?: string
+          son_mesaj?: string | null
+          toplam?: number
+          tur?: string
+        }
+        Relationships: []
+      }
+      admin_toplu_denetim_kuyruk_durumu: {
+        Row: {
+          durum: string
+          gerekce: string | null
+          guncellendi_at: string
+          guncelleyen: string | null
+          kuyruk: string
+        }
+        Insert: {
+          durum?: string
+          gerekce?: string | null
+          guncellendi_at?: string
+          guncelleyen?: string | null
+          kuyruk: string
+        }
+        Update: {
+          durum?: string
+          gerekce?: string | null
+          guncellendi_at?: string
+          guncelleyen?: string | null
+          kuyruk?: string
+        }
+        Relationships: []
+      }
+      admin_toplu_denetim_worker_saglik: {
+        Row: {
+          durum: string
+          guncellendi_at: string
+          islenen: number
+          kuyruk: string | null
+          model: string | null
+          son_mesaj: string | null
+          token_cikti: number
+          token_girdi: number
+          tur: string
+          worker_id: string
+        }
+        Insert: {
+          durum?: string
+          guncellendi_at?: string
+          islenen?: number
+          kuyruk?: string | null
+          model?: string | null
+          son_mesaj?: string | null
+          token_cikti?: number
+          token_girdi?: number
+          tur: string
+          worker_id: string
+        }
+        Update: {
+          durum?: string
+          guncellendi_at?: string
+          islenen?: number
+          kuyruk?: string | null
+          model?: string | null
+          son_mesaj?: string | null
+          token_cikti?: number
+          token_girdi?: number
+          tur?: string
+          worker_id?: string
+        }
+        Relationships: []
+      }
       admin_user_roles: {
         Row: {
           assigned_at: string
@@ -1251,6 +1439,7 @@ export type Database = {
           provider_name: string | null
           review_summary: string | null
           reviewer_number: number
+          reviewer_user_id: string | null
           semantic_similarity_score: number | null
           solution_path_copy_risk: boolean
           solution_path_similarity_score: number | null
@@ -1280,6 +1469,7 @@ export type Database = {
           provider_name?: string | null
           review_summary?: string | null
           reviewer_number: number
+          reviewer_user_id?: string | null
           semantic_similarity_score?: number | null
           solution_path_copy_risk?: boolean
           solution_path_similarity_score?: number | null
@@ -1309,6 +1499,7 @@ export type Database = {
           provider_name?: string | null
           review_summary?: string | null
           reviewer_number?: number
+          reviewer_user_id?: string | null
           semantic_similarity_score?: number | null
           solution_path_copy_risk?: boolean
           solution_path_similarity_score?: number | null
@@ -2320,6 +2511,7 @@ export type Database = {
           recommended_race_limit_seconds: number
           review_summary: string | null
           reviewer_number: number
+          reviewer_user_id: string | null
           table_count: number | null
           text_length_estimate: number | null
           total_seconds: number
@@ -2353,6 +2545,7 @@ export type Database = {
           recommended_race_limit_seconds: number
           review_summary?: string | null
           reviewer_number: number
+          reviewer_user_id?: string | null
           table_count?: number | null
           text_length_estimate?: number | null
           total_seconds: number
@@ -2386,6 +2579,7 @@ export type Database = {
           recommended_race_limit_seconds?: number
           review_summary?: string | null
           reviewer_number?: number
+          reviewer_user_id?: string | null
           table_count?: number | null
           text_length_estimate?: number | null
           total_seconds?: number
@@ -3611,6 +3805,96 @@ export type Database = {
           },
           {
             foreignKeyName: "candidate_batch_candidate_results_staging_question_id_fkey"
+            columns: ["staging_question_id"]
+            isOneToOne: false
+            referencedRelation: "ai_question_staging"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      candidate_correction_requests: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          applied_content_version: string | null
+          applied_original_phrase: string | null
+          applied_proposed_phrase: string | null
+          ceo_card_task_id: string | null
+          ceo_dispatch_ref: Json
+          ceo_reason: string | null
+          closed_at: string | null
+          closed_by: string | null
+          closed_reason: string | null
+          content_version: string
+          created_at: string
+          generation_request_id: string | null
+          id: string
+          note: string
+          requested_by: string | null
+          staging_question_id: string
+          status: string
+          submission_key: string
+          teacher_response: Json | null
+          updated_at: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          applied_content_version?: string | null
+          applied_original_phrase?: string | null
+          applied_proposed_phrase?: string | null
+          ceo_card_task_id?: string | null
+          ceo_dispatch_ref?: Json
+          ceo_reason?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_reason?: string | null
+          content_version: string
+          created_at?: string
+          generation_request_id?: string | null
+          id?: string
+          note: string
+          requested_by?: string | null
+          staging_question_id: string
+          status?: string
+          submission_key: string
+          teacher_response?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          applied_content_version?: string | null
+          applied_original_phrase?: string | null
+          applied_proposed_phrase?: string | null
+          ceo_card_task_id?: string | null
+          ceo_dispatch_ref?: Json
+          ceo_reason?: string | null
+          closed_at?: string | null
+          closed_by?: string | null
+          closed_reason?: string | null
+          content_version?: string
+          created_at?: string
+          generation_request_id?: string | null
+          id?: string
+          note?: string
+          requested_by?: string | null
+          staging_question_id?: string
+          status?: string
+          submission_key?: string
+          teacher_response?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "candidate_correction_requests_generation_request_id_fkey"
+            columns: ["generation_request_id"]
+            isOneToOne: false
+            referencedRelation: "question_generation_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_correction_requests_staging_question_id_fkey"
             columns: ["staging_question_id"]
             isOneToOne: false
             referencedRelation: "ai_question_staging"
@@ -6284,6 +6568,100 @@ export type Database = {
           rule_value?: number
         }
         Relationships: []
+      }
+      hizli_denetim_kayitlari: {
+        Row: {
+          calistiran: string | null
+          created_at: string
+          denetim_turu: string
+          durum: string
+          icerik_hasha: string
+          id: string
+          karantina_nedenleri: Json
+          kaynak: string
+          kontroller: Json
+          otomatik_duzeltmeler: Json
+          staging_question_id: string
+        }
+        Insert: {
+          calistiran?: string | null
+          created_at?: string
+          denetim_turu?: string
+          durum: string
+          icerik_hasha: string
+          id?: string
+          karantina_nedenleri?: Json
+          kaynak?: string
+          kontroller: Json
+          otomatik_duzeltmeler?: Json
+          staging_question_id: string
+        }
+        Update: {
+          calistiran?: string | null
+          created_at?: string
+          denetim_turu?: string
+          durum?: string
+          icerik_hasha?: string
+          id?: string
+          karantina_nedenleri?: Json
+          kaynak?: string
+          kontroller?: Json
+          otomatik_duzeltmeler?: Json
+          staging_question_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hizli_denetim_kayitlari_staging_question_id_fkey"
+            columns: ["staging_question_id"]
+            isOneToOne: false
+            referencedRelation: "ai_question_staging"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      human_review_assignments: {
+        Row: {
+          assigned_by: string
+          assignee_id: string
+          created_at: string
+          gate_key: string
+          id: string
+          reviewer_number: number
+          staging_question_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_by: string
+          assignee_id: string
+          created_at?: string
+          gate_key: string
+          id?: string
+          reviewer_number: number
+          staging_question_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_by?: string
+          assignee_id?: string
+          created_at?: string
+          gate_key?: string
+          id?: string
+          reviewer_number?: number
+          staging_question_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "human_review_assignments_staging_question_id_fkey"
+            columns: ["staging_question_id"]
+            isOneToOne: false
+            referencedRelation: "ai_question_staging"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       import_batches: {
         Row: {
@@ -12753,6 +13131,67 @@ export type Database = {
           },
         ]
       }
+      pg_stat_statements: {
+        Row: {
+          calls: number | null
+          dbid: unknown
+          jit_deform_count: number | null
+          jit_deform_time: number | null
+          jit_emission_count: number | null
+          jit_emission_time: number | null
+          jit_functions: number | null
+          jit_generation_time: number | null
+          jit_inlining_count: number | null
+          jit_inlining_time: number | null
+          jit_optimization_count: number | null
+          jit_optimization_time: number | null
+          local_blk_read_time: number | null
+          local_blk_write_time: number | null
+          local_blks_dirtied: number | null
+          local_blks_hit: number | null
+          local_blks_read: number | null
+          local_blks_written: number | null
+          max_exec_time: number | null
+          max_plan_time: number | null
+          mean_exec_time: number | null
+          mean_plan_time: number | null
+          min_exec_time: number | null
+          min_plan_time: number | null
+          minmax_stats_since: string | null
+          plans: number | null
+          query: string | null
+          queryid: number | null
+          rows: number | null
+          shared_blk_read_time: number | null
+          shared_blk_write_time: number | null
+          shared_blks_dirtied: number | null
+          shared_blks_hit: number | null
+          shared_blks_read: number | null
+          shared_blks_written: number | null
+          stats_since: string | null
+          stddev_exec_time: number | null
+          stddev_plan_time: number | null
+          temp_blk_read_time: number | null
+          temp_blk_write_time: number | null
+          temp_blks_read: number | null
+          temp_blks_written: number | null
+          toplevel: boolean | null
+          total_exec_time: number | null
+          total_plan_time: number | null
+          userid: unknown
+          wal_bytes: number | null
+          wal_fpi: number | null
+          wal_records: number | null
+        }
+        Relationships: []
+      }
+      pg_stat_statements_info: {
+        Row: {
+          dealloc: number | null
+          stats_reset: string | null
+        }
+        Relationships: []
+      }
       question_publication_overview: {
         Row: {
           approval_status: string | null
@@ -13159,6 +13598,42 @@ export type Database = {
         Args: { p_question_id: string; p_reason?: string }
         Returns: Json
       }
+      admin_accept_candidate_correction: {
+        Args: { p_expected_content_version: string; p_request_id: string }
+        Returns: Json
+      }
+      admin_attach_ceo_task: {
+        Args: { p_ceo_task_id: string; p_request_id: string; p_state?: string }
+        Returns: Json
+      }
+      admin_candidate_vault_hedefi: {
+        Args: { p_staging_question_id: string }
+        Returns: Json
+      }
+      admin_ceo_kapsam_bilgisi: {
+        Args: { p_request_id: string }
+        Returns: Json
+      }
+      admin_close_candidate_correction_request: {
+        Args: { p_reason: string; p_request_id: string }
+        Returns: Json
+      }
+      admin_hizli_denetim_gecmisi: {
+        Args: { p_staging_question_id: string }
+        Returns: Json
+      }
+      admin_hizli_denetim_toplu: {
+        Args: {
+          p_kaynak?: string
+          p_operator_id: string
+          p_staging_ids: string[]
+        }
+        Returns: Json
+      }
+      admin_link_staging_to_request: {
+        Args: { p_request_id: string; p_staging_ids: string[] }
+        Returns: Json
+      }
       admin_question_edit: {
         Args: {
           p_cognitive_type?: string
@@ -13182,6 +13657,150 @@ export type Database = {
       }
       admin_question_requalify: {
         Args: { p_question_id: string }
+        Returns: Json
+      }
+      admin_record_candidate_correction_request: {
+        Args: {
+          p_note: string
+          p_staging_question_id: string
+          p_submission_key: string
+        }
+        Returns: Json
+      }
+      admin_record_correction_teacher_response: {
+        Args: {
+          p_answered_by: string
+          p_original_phrase: string
+          p_proposed_phrase: string
+          p_request_id: string
+          p_source: string
+          p_task_id: string
+          p_teacher_note: string
+        }
+        Returns: Json
+      }
+      admin_set_expert_solution_time: {
+        Args: { p_question_id: string; p_seconds: number }
+        Returns: Json
+      }
+      admin_toplu_denetim_adaylari: {
+        Args: {
+          p_difficulty?: string
+          p_grades?: number[]
+          p_group?: string
+          p_include_test?: boolean
+          p_limit?: number
+          p_offset?: number
+          p_staging_ids?: string[]
+          p_subject_id: string
+          p_subtopic_id?: string
+          p_target_vault_id?: string
+          p_topic_id?: string
+          p_topic_ids?: string[]
+        }
+        Returns: Json
+      }
+      admin_toplu_denetim_is_ozeti: {
+        Args: { p_job_id?: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_isi_ac: {
+        Args: {
+          p_difficulty?: string
+          p_grades?: number[]
+          p_include_test?: boolean
+          p_not?: string
+          p_olusturan?: string
+          p_staging_ids?: string[]
+          p_subject_id: string
+          p_subtopic_id?: string
+          p_target_vault_id?: string
+          p_topic_id?: string
+          p_topic_ids?: string[]
+          p_tur: string
+        }
+        Returns: Json
+      }
+      admin_toplu_denetim_isi_durum: {
+        Args: { p_aksiyon: string; p_job_id: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_isi_tick: {
+        Args: { p_group_size?: number; p_worker_id: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_kalemleri_sonuclar: {
+        Args: { p_job_id: string; p_sonuclar: Json }
+        Returns: Json
+      }
+      admin_toplu_denetim_kasa_aktivle: {
+        Args: { p_operator_id: string; p_question_id: string; p_reason: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_kasa_hazirlik: {
+        Args: { p_operator_id: string; p_question_id: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_kasa_onayla: {
+        Args: { p_operator_id: string; p_staging_question_id: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_kuyruk_ayarla: {
+        Args: { p_durum: string; p_gerekce?: string; p_kuyruk: string }
+        Returns: Json
+      }
+      admin_toplu_denetim_kuyruklari: { Args: never; Returns: Json }
+      admin_toplu_denetim_pano_ozeti: {
+        Args: {
+          p_difficulty?: string
+          p_grades?: number[]
+          p_include_test?: boolean
+          p_subject_id: string
+          p_subtopic_id?: string
+          p_target_vault_id?: string
+          p_topic_id?: string
+          p_topic_ids?: string[]
+        }
+        Returns: Json
+      }
+      admin_toplu_denetim_worker_kalp: {
+        Args: {
+          p_durum?: string
+          p_islenen?: number
+          p_kuyruk?: string
+          p_mesaj?: string
+          p_model?: string
+          p_token_cikti?: number
+          p_token_girdi?: number
+          p_tur: string
+          p_worker_id: string
+        }
+        Returns: Json
+      }
+      admin_update_candidate_correction_dispatch: {
+        Args: {
+          p_ceo_card_task_id: string
+          p_ceo_dispatch_ref: Json
+          p_reason: string
+          p_request_id: string
+          p_status: string
+        }
+        Returns: Json
+      }
+      admin_update_ceo_task_state: {
+        Args: { p_reason?: string; p_request_id: string; p_state: string }
+        Returns: Json
+      }
+      admin_uretim_baglam: {
+        Args: { p_subtopic_ids?: string[]; p_vault_id: string }
+        Returns: Json
+      }
+      admin_uretim_talep_detay: {
+        Args: { p_request_id: string }
+        Returns: Json
+      }
+      admin_uretim_talimat_baglami: {
+        Args: { p_request_id: string }
         Returns: Json
       }
       advance_competition_progress: {
@@ -13215,9 +13834,17 @@ export type Database = {
         Args: { p_role_code: string; p_target_user_id: string }
         Returns: Json
       }
+      assign_human_review_tasks: {
+        Args: { p_batch_id: string; p_items: Json }
+        Returns: Json
+      }
       assign_vault_memberships: {
         Args: { p_question_ids: string[] }
         Returns: Json
+      }
+      build_ceo_task_instruction: {
+        Args: { request_id: string }
+        Returns: string
       }
       build_competition_ai_factory_job: {
         Args: { p_dispatch_id: string }
@@ -13233,6 +13860,10 @@ export type Database = {
       }
       build_vault_ai_factory_job: {
         Args: { p_request_id: string }
+        Returns: Json
+      }
+      bulk_gate_otomatik_duzeltme: {
+        Args: { p_gate: string; p_staging_question_id: string }
         Returns: Json
       }
       calculate_accuracy: {
@@ -13267,6 +13898,7 @@ export type Database = {
       }
       claim_bulk_gate_tasks: {
         Args: {
+          p_kuyruk?: string
           p_lease_seconds?: number
           p_limit?: number
           p_worker_id: string
@@ -13403,10 +14035,12 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      daitch_mokotoff: { Args: { "": string }; Returns: string[] }
       deactivate_question_for_students: {
         Args: { p_question_id: string; p_reason: string }
         Returns: Json
       }
+      dearmor: { Args: { "": string }; Returns: string }
       decide_teacher_review: {
         Args: {
           p_correction_proposal_id?: string
@@ -13416,6 +14050,8 @@ export type Database = {
         }
         Returns: Json
       }
+      dmetaphone: { Args: { "": string }; Returns: string }
+      dmetaphone_alt: { Args: { "": string }; Returns: string }
       enforce_vault_plan_row_draft_only: {
         Args: { p_version: string }
         Returns: undefined
@@ -13455,6 +14091,8 @@ export type Database = {
         Args: { p_competition_id: string }
         Returns: undefined
       }
+      gen_random_uuid: { Args: never; Returns: string }
+      gen_salt: { Args: { "": string }; Returns: string }
       get_ai_generation_retry_requirement: {
         Args: { p_ai_job_id: string }
         Returns: Json
@@ -13646,6 +14284,11 @@ export type Database = {
         Args: { p_permission_code: string; p_user_id: string }
         Returns: boolean
       }
+      human_review_package_summary: {
+        Args: { p_batch_id: string }
+        Returns: Json
+      }
+      human_review_reviewer_candidates: { Args: never; Returns: Json }
       ingest_ai_worker_output: {
         Args: { p_worker_output_id: string }
         Returns: Json
@@ -13675,6 +14318,17 @@ export type Database = {
       }
       list_curriculum_teaching_approvals: {
         Args: { p_academic_year: string; p_subject_id: string }
+        Returns: Json
+      }
+      list_human_review_tasks: {
+        Args: {
+          p_batch_id?: string
+          p_gate_key?: string
+          p_limit?: number
+          p_mine_only?: boolean
+          p_page?: number
+          p_scope?: string
+        }
         Returns: Json
       }
       list_question_generation_requests: {
@@ -13736,6 +14390,34 @@ export type Database = {
       normalize_excel_secondary_question_type: {
         Args: { p_value: string }
         Returns: string
+      }
+      pg_stat_statements: {
+        Args: { showtext: boolean }
+        Returns: Record<string, unknown>[]
+      }
+      pg_stat_statements_info: { Args: never; Returns: Record<string, unknown> }
+      pg_stat_statements_reset: {
+        Args: {
+          dbid?: unknown
+          minmax_only?: boolean
+          queryid?: number
+          userid?: unknown
+        }
+        Returns: string
+      }
+      pgp_armor_headers: {
+        Args: { "": string }
+        Returns: Record<string, unknown>[]
+      }
+      place_question_in_weekly_vault: {
+        Args: {
+          p_actor?: string
+          p_question_id: string
+          p_source?: string
+          p_subtopic_id?: string
+          p_vault_id: string
+        }
+        Returns: Json
       }
       plan_bulk_gate_control: {
         Args: {
@@ -13985,6 +14667,7 @@ export type Database = {
         }
         Returns: Json
       }
+      soundex: { Args: { "": string }; Returns: string }
       start_answer_verification: {
         Args: { p_minimum_confidence?: number; p_staging_question_id: string }
         Returns: string
@@ -14000,10 +14683,15 @@ export type Database = {
         }
         Returns: Json
       }
-      start_curriculum_fit_verification: {
-        Args: { p_minimum_confidence?: number; p_staging_question_id: string }
-        Returns: string
-      }
+      start_curriculum_fit_verification:
+        | { Args: { p_staging_question_id: string }; Returns: string }
+        | {
+            Args: {
+              p_minimum_confidence?: number
+              p_staging_question_id: string
+            }
+            Returns: string
+          }
       start_originality_verification: {
         Args: {
           p_critical_similarity_score?: number
@@ -14051,6 +14739,7 @@ export type Database = {
           p_reasoning_summary?: string
           p_result?: Json
           p_solver_number: number
+          p_task_id?: string
           p_verification_run_id: string
         }
         Returns: Json
@@ -14080,6 +14769,7 @@ export type Database = {
           p_suggested_subject_id: string
           p_suggested_subtopic_id?: string
           p_suggested_topic_id?: string
+          p_task_id?: string
           p_topic_fit_score?: number
           p_verification_run_id: string
         }
@@ -14147,6 +14837,7 @@ export type Database = {
           p_suggested_difficulty?: string
           p_suggested_primary_question_type?: string
           p_suggestions?: Json
+          p_task_id?: string
           p_unnecessary_information_problem?: boolean
         }
         Returns: Json
@@ -14200,6 +14891,7 @@ export type Database = {
         Args: { p_permission_code: string }
         Returns: boolean
       }
+      text_soundex: { Args: { "": string }; Returns: string }
       unequip_student_character: { Args: never; Returns: Json }
       uretim_planlayici_list_academic_weeks: {
         Args: { p_year: string }
@@ -14216,6 +14908,28 @@ export type Database = {
         Returns: {
           academic_year: string
           week_count: number
+        }[]
+      }
+      uretim_planlayici_list_vault_plan_targets: {
+        Args: {
+          p_grade?: number
+          p_limit?: number
+          p_offset?: number
+          p_subject?: string
+          p_week?: number
+        }
+        Returns: {
+          aktif_yerlesim: number
+          alt_konu_dagilimi: Json
+          difficulty_level: string
+          hedef_toplam: number
+          plan_acigi: number
+          plan_status: string
+          total_count: number
+          vault_code: string
+          vault_id: string
+          version_no: number
+          week_number: number
         }[]
       }
       uretim_planlayici_list_vault_stock: {
@@ -14299,6 +15013,22 @@ export type Database = {
         }
         Returns: Json
       }
+      uuid_generate_v1: { Args: never; Returns: string }
+      uuid_generate_v1mc: { Args: never; Returns: string }
+      uuid_generate_v3: {
+        Args: { name: string; namespace: string }
+        Returns: string
+      }
+      uuid_generate_v4: { Args: never; Returns: string }
+      uuid_generate_v5: {
+        Args: { name: string; namespace: string }
+        Returns: string
+      }
+      uuid_nil: { Args: never; Returns: string }
+      uuid_ns_dns: { Args: never; Returns: string }
+      uuid_ns_oid: { Args: never; Returns: string }
+      uuid_ns_url: { Args: never; Returns: string }
+      uuid_ns_x500: { Args: never; Returns: string }
       vault_plan_effective_first_i: {
         Args: {
           p_grade: number
@@ -14395,8 +15125,60 @@ export type Database = {
         }
         Returns: undefined
       }
+      weekly_placement_gate: {
+        Args: {
+          p_question_id: string
+          p_subtopic_id?: string
+          p_vault_id: string
+        }
+        Returns: Json
+      }
       weekly_quota_status: { Args: never; Returns: Json }
       weekly_quota_status_per_subject: { Args: never; Returns: Json }
+      weekly_subtopic_is_suitable: {
+        Args: {
+          p_grade: number
+          p_subject: string
+          p_subtopic: string
+          p_week: number
+          p_year?: string
+        }
+        Returns: boolean
+      }
+      weekly_subtopic_week_status: {
+        Args: {
+          p_grade: number
+          p_subject: string
+          p_subtopic: string
+          p_week: number
+          p_year?: string
+        }
+        Returns: Json
+      }
+      weekly_vault_plan_preview: {
+        Args: { p_vault_id: string }
+        Returns: {
+          ad: string
+          alt_konu_id: string
+          eksik: number
+          hedef: number
+          not_: string
+          plan_status: string
+          vault_code: string
+          vault_id: string
+          version_no: number
+          yerlesen: number
+        }[]
+      }
+      weekly_vault_plan_select_probe: {
+        Args: { p_student: string; p_vault_id: string }
+        Returns: {
+          alt_konu: string
+          neden: string
+          question_code: string
+          question_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
