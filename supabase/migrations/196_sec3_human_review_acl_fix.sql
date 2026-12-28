@@ -58,12 +58,12 @@ REVOKE ALL ON TABLE public.human_review_assignments FROM public, anon, authentic
 
 -- Varsayılan hak damgasını geleceğe karşı da kes (yalnız bu tablo değil,
 -- 168 sonrası oluşturulabilecek tablolar için de — 025/157 kalıbının
--- supabase_admin kolu).
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+-- migrationı çalıştıran rolün kolu).
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
   REVOKE ALL ON TABLES FROM public, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
   REVOKE ALL ON SEQUENCES FROM public, anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
   REVOKE ALL ON FUNCTIONS FROM public, anon, authenticated;
 
 -- Mevcut damgalı ama henüz LEAK üretmemiş diziler için hijyen (yoksa no-op).
