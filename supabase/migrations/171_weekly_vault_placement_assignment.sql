@@ -38,7 +38,12 @@
 --     yalnız GRANT'lı rollere açıktır; panel public sarmalayıcıyı kullanır.
 --   * Yazıcıya authenticated EXECUTE (171c'nin migration'a gömülü hali):
 --     fail-closed iç kontroller aynen geçerlidir (auth.uid() + izin üçlüsü +
---     kapı + kilitler).
+--     kapı + kilitler). 171 uygulama anında private yazıcı/kapı İSTEMCİ
+--     ROLLERİNE KAPALIDIR (idempotent REVOKE — taslak dönemi drift'i dahil);
+--     panel yazma yolunun authenticated private-yazar EXECUTE'u zincirde
+--     SONRADAN gelen 199'un kasıtlı, FINAL'li GRANT'idir (INVOKER sarmalayıcı
+--     tasarımı; 2026-12-29 ACL düzeltmesi bu katmanlamayı belgeleyen
+--     yorumlarla sabitler).
 --
 -- Korunan davranışlar (assert edilir)
 --   * weekly_vault_placements yalnız vault_type='weekly' + kapasite ≤ 200
@@ -49,6 +54,10 @@
 --   * anon: hiçbir yeni nesnede hiçbir hak yok (157 matrisi korunur).
 --
 -- İDEMPOTENT: create or replace function + açık GRANT/REVOKE.
+--   Tek istisna weekly_vault_plan_preview: Postgres CREATE OR REPLACE ile
+--   dönüş tipini değiştiremediğinden bu nesne DROP/CREATE kalıbıyla
+--   geçirilir (2b; QA 171'deki "cannot change return type" düzeltmesi) ve
+--   dönüş şekli FINAL_171 (1b) ile kenetlenir.
 -- ROLLBACK (yalnız açık yetki; bu migration UYGULANMAMIŞ ortamlar):
 --   DROP FUNCTION public.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid);
 --   DROP FUNCTION private.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid);
@@ -396,7 +405,24 @@ GRANT EXECUTE ON FUNCTION public.weekly_subtopic_is_suitable(smallint, uuid, uui
 --     en yüksek taslak (superseded/rejected YOK sayılır).
 --     Çağrıcılar: haftalık_transfer paneli (hızlı denetim), 171 kapısı (plan
 --     kanıtı), 172 probe.
+--
+-- GEÇİŞ KALIBI (2026-12-29, AK-QA-171): Postgres CREATE OR REPLACE ile bir
+-- fonksiyonun DÖNÜŞ TİPİNİ değiştirmeye izin vermez ("cannot change return
+-- type of existing function"). QA yığınında (supabase_db_akrev) taslak
+-- döneminden kalma weekly_vault_plan_preview(uuid) farklı bir dönüş tipi
+-- taşıdığı için zincir 171'de bu hatayla duruyordu. Kalıcı çözüm: nesne
+-- DROP/CREATE kalıbıyla geçirilir.
+--   * Düşürme şartsız ve CASCADE'SİZdir: temiz ortamda no-op'tur; view gibi
+--     gerçek bir şema bağımlılığı varsa sessizce yıkılmak yerine patlar
+--     (fail-closed). plpgsql gövde çağrıları (bu dosyanın kapısı, 172, 197)
+--     şema bağımlılığı ÜRETMEZ — bu yüzden DROP güvenlidir.
+--   * Düşürme eski GRANT'ları da kaldırır; aşağıdaki REVOKE/GRANT satırları
+--     ACL matrisini yeni nesne üzerinde birebir yeniden kurar.
+--   * FINAL_171 (1b) dönüş şeklini kalıcı olarak kenetler; sapma artık
+--     sessiz geçemez.
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.weekly_vault_plan_preview(uuid);
+
 CREATE OR REPLACE FUNCTION public.weekly_vault_plan_preview(
   p_vault_id uuid
 )
@@ -745,8 +771,12 @@ BEGIN
 END;
 $$;
 
+-- Idempotent ACL temizliği: taslak döneminden (171c öncesi) kalma olası
+-- authenticated GRANT drift'i de silinir. private ham kapı yalnız DEFINER
+-- public sarmalayıcı (owner hakkıyla) ve service_role üzerinden koşar;
+-- hiçbir istemci rolünde EXECUTE'e ihtiyaç yoktur.
 REVOKE ALL ON FUNCTION private.weekly_placement_gate(uuid, uuid, uuid)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.weekly_placement_gate(uuid, uuid, uuid)
   TO service_role;
 
@@ -998,8 +1028,16 @@ BEGIN
 END;
 $$;
 
+-- Idempotent ACL temizliği (2026-12-29, QA 171): taslak döneminde private
+-- yazıcıya verilmiş olası PUBLIC/anon/authenticated EXECUTE drift'i
+-- FROM PUBLIC, anon ile SİLİNMİYORDU (ayrı ACL entry'leridir) ve FINAL_171
+-- (5) bunu yakalayıp zinciri durduruyordu. Buradaki kapanış 171 UYGULAMA
+-- ANININ temiz ara durumu garanti eder; panel yazma yolu zincirin
+-- SONRASINDAKİ 199'un (171c gömülü ikinci GRANT) KASITLI ve FINAL_199 ile
+-- assert'li authenticated private+public EXECUTE sözleşmesidir — 171'in
+-- kapanışı onu engellemez (sıra: 171 → 199). service_role erişimi korunur.
 REVOKE ALL ON FUNCTION private.place_question_in_weekly_vault(uuid, uuid, uuid, text, uuid)
-  FROM PUBLIC, anon;
+  FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.place_question_in_weekly_vault(uuid, uuid, uuid, text, uuid)
   TO service_role;
 
@@ -1020,7 +1058,13 @@ AS $$
 $$;
 
 -- Panel oturumu (authenticated) yazıcıya erişebilir (171c); fail-closed iç
--- kontroller: auth.uid() + izin üçlğü + kapı + kilitler aynen koşar.
+-- kontroller: auth.uid() + izin üçlüsü + kapı + kilitler aynen koşar.
+-- SECURITY INVOKER zincirin BELGELENMİŞ tasarımıdır (199 başlığı): gövde,
+-- çağıran rolle koşar; bu yüzden panel (authenticated) private yazıcı
+-- EXECUTE'una İHTİYAÇ DUYAR ve bu hak zincirin sonraki adımı 199'da
+-- kasıtlı + FINAL_199 assert'li olarak verilir (A3 E2E bunu doğrular).
+-- 171 kendi anında private'ı istemci rollerinden kapalı bırakır (yukarıdaki
+-- idempotent REVOKE); anon BURAYA hiçbir aşamada sahip olmaz.
 REVOKE ALL ON FUNCTION public.place_question_in_weekly_vault(uuid, uuid, uuid, text, uuid)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.place_question_in_weekly_vault(uuid, uuid, uuid, text, uuid)
@@ -1039,7 +1083,11 @@ SELECT '171', '171_weekly_vault_placement_assignment', NULL
 -- FINAL_171 — fail-closed son matris
 -- ------------------------------------------------------------
 DO $final$
-DECLARE v_cnt int;
+DECLARE
+  v_cnt       int;
+  v_retset    boolean;
+  v_is_record boolean;
+  v_result    text;
 BEGIN
   -- 1) Nesne varlıkları
   IF to_regprocedure('private._q171_suitable_from(uuid)') IS NULL
@@ -1054,6 +1102,34 @@ BEGIN
      OR to_regprocedure('public.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)') IS NULL
   THEN
     RAISE EXCEPTION 'FINAL_171: 171 nesne kümesi eksik.';
+  END IF;
+
+  -- 1b) weekly_vault_plan_preview DÖNÜŞ ŞEKLİ KENETİ: zincir yalnız 10
+  --     kolonlu TABLE sözleşmesini kabul eder. Taslak döneminden kalma
+  --     farklı dönüş tipi yukarıdaki DROP/CREATE ile silinir; herhangi bir
+  --     şekilde hayatta kalırsa burada fail-closed patlar (sessiz sapma yok).
+  --     KATALOG NOTU (QA 171 ölçümleri): TABLE kolonları proargmodes'ta
+  --     'o' DEĞİL 't' (mode code TABLE) ile durur ({i, t×10}) ve
+  --     proargnames/proallargtypes giriş argümanını ilk eleman olarak
+  --     içerir. Mod dizisinden çıkarma iki kez yanılttığı için kenet artık
+  --     pg_get_function_result()'ın ürettiği TAM TABLE(...) sözleşmesini
+  --     birebir karşılaştırır: isim, tip ve sıra tek kesin kaynakta doğrulanır.
+  --     retset + record koşulları jsonb gibi tek değerli dönüşleri ayrıca
+  --     reddeder (retset=false, record=false, result='jsonb').
+  SELECT p.proretset,
+         p.prorettype = 'record'::regtype,
+         pg_get_function_result(p.oid)
+    INTO v_retset, v_is_record, v_result
+    FROM pg_proc p
+   WHERE p.oid = to_regprocedure('public.weekly_vault_plan_preview(uuid)');
+
+  IF v_retset IS DISTINCT FROM TRUE
+     OR v_is_record IS DISTINCT FROM TRUE
+     OR v_result IS DISTINCT FROM
+        'TABLE(vault_id uuid, vault_code text, plan_status text, version_no integer, alt_konu_id uuid, ad text, hedef integer, yerlesen bigint, eksik bigint, not_ text)'
+  THEN
+    RAISE EXCEPTION 'FINAL_171: weekly_vault_plan_preview dönüş şekli beklenen TABLE sözleşmesi değil (retset=%, record=%, result=%).',
+      v_retset, v_is_record, v_result;
   END IF;
 
   -- 2) ACL matrisi

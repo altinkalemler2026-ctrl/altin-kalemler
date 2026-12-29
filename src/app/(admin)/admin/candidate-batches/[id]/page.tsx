@@ -16,6 +16,11 @@ import { ADMIN_CANDIDATE_BATCH_DETAIL_MESSAGES as M } from "@/lib/admin/admin-pa
 import { ADMIN_CANDIDATE_BATCH_OPERATION_STATUS_MESSAGES as OM } from "@/lib/admin/admin-panel-messages"
 import { ADMIN_CANDIDATE_BATCHES_MESSAGES } from "@/lib/admin/admin-panel-messages"
 import CandidateDecisionPanel from "./DecisionPanel"
+import KasaAktarimBolumu from "./KasaAktarimBolumu"
+import {
+  resolveCandidateVaultPlacement,
+  type KasaYerlesimHedefi,
+} from "@/lib/admin/candidate-vault-placement"
 
 type Params = Promise<{ id: string }>
 type SearchParams = Promise<{
@@ -620,10 +625,12 @@ function CandidateBlock({
   batchId,
   candidate,
   candidateNumber,
+  kasaHedefi,
 }: {
   batchId: string
   candidate: CandidateRecord
   candidateNumber: number
+  kasaHedefi: KasaYerlesimHedefi | null
 }) {
   return (
     <div className="border-t border-gray-200 p-6">
@@ -679,6 +686,16 @@ function CandidateBlock({
 
       {candidate.preview && <PreviewBlock preview={candidate.preview} />}
 
+      {kasaHedefi && (
+        <div className="mt-6">
+          <KasaAktarimBolumu
+            hedef={kasaHedefi}
+            batchId={batchId}
+            candidatePosition={candidateNumber}
+          />
+        </div>
+      )}
+
       <div className="mt-6">
         <CandidateDecisionPanel
           batchId={batchId}
@@ -705,9 +722,11 @@ function CandidateBlock({
 function DetailBody({
   detail,
   selectedCandidatePosition,
+  kasaHedefi,
 }: {
   detail: CandidateBatchDetail
   selectedCandidatePosition: number
+  kasaHedefi: KasaYerlesimHedefi | null
 }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
@@ -804,6 +823,7 @@ function DetailBody({
               batchId={detail.batch.batchId}
               candidate={detail.candidates[selectedCandidatePosition]!}
               candidateNumber={selectedCandidatePosition + 1}
+              kasaHedefi={kasaHedefi}
             />
           </>
         )}
@@ -902,6 +922,16 @@ export default async function AdminCandidateBatchDetailPage({
     candidate,
   )
 
+  // 178 — seçili adayın haftalık kasa hedefi (salt okunur; talep soy
+  // hattından çözülür). RPC tanımsız/yetkisizse bölüm hiç görünmez.
+  const selectedStagingId =
+    selectedCandidatePosition >= 0
+      ? (detail.candidates[selectedCandidatePosition]?.stagingQuestionId ?? null)
+      : null
+  const kasaHedefi = selectedStagingId
+    ? await resolveCandidateVaultPlacement(selectedStagingId)
+    : null
+
   // Flash mesajları yalnızca tek bir değer alır ve kısa tutulur; sunucu
   // aksiyonunun ürettiği Türkçe metni olduğu gibi gösteririz.
   const flashOk = firstParam(ok)
@@ -930,6 +960,7 @@ export default async function AdminCandidateBatchDetailPage({
         <DetailBody
           detail={detail}
           selectedCandidatePosition={selectedCandidatePosition}
+          kasaHedefi={kasaHedefi}
         />
       </div>
     </main>

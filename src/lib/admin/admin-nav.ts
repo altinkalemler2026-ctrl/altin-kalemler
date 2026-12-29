@@ -32,6 +32,11 @@ export const ADMIN_NAV_PERMISSION_REQUIREMENTS: Readonly<
     codes: ["curriculum.manage"],
   },
   "/admin/audit": { mode: "all", codes: ["audit.view"] },
+  "/admin/yarismalar": { mode: "all", codes: ["competitions.view"] },
+  "/admin/operasyon": {
+    mode: "any",
+    codes: ["ai.manage", "questions.approve", "audit.view"],
+  },
 }
 
 export function canAccessAdminNavItem(

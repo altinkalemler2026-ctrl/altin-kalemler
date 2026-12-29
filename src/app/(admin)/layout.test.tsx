@@ -191,6 +191,7 @@ describe("AdminLayout — yetkili yönetici menü kabuğu", () => {
       "/admin/roles",
       "/admin/teacher-reviews",
       "/admin/curriculum-teaching",
+      "/admin/operasyon",
       "/admin/audit",
     ])
     expect(navProps()?.userLabel).toBe("admin@altinkalem.test")
@@ -210,6 +211,7 @@ describe("AdminLayout — yetkili yönetici menü kabuğu", () => {
       "/admin/questions",
       "/admin/candidate-batches",
       "/admin/teacher-reviews",
+      "/admin/operasyon",
     ])
   })
 

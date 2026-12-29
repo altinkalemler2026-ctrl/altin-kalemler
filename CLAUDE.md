@@ -31,10 +31,17 @@ Altın Kalemler, 1-12. sınıf öğrencileri için tasarlanmış eğitici bir ya
 
 ## Abonelik ve Ödeme Sistemi
 
-### Durum
-- **Mimari hazır**, tablolar tanımlandı
-- **Henüz implement edilmedi**
-- **Sprint 1 kapsamı dışında**
+### Durum (güncelleme: 2026-12-28, AK-12)
+- **Veri şeması UYGULANDI**: `plans`, `subscriptions`, `entitlements`,
+  `billing_events` tabloları migration 200'de bu bölümdeki tanımlarla
+  oluşturuldu (partial unique `idx_subscriptions_one_active` dahil);
+  free plan + 7 entitlement tohumu 200'de, salt-okunur resolver
+  (`get_effective_entitlements`, `get_my_subscription`, `get_public_plans`)
+  migration 201'de; uygulama okuma katmanı `src/lib/abonelik/` altında.
+- **Ödeme entegrasyonu YOK** — kullanıcı kararı: ilk sürüm tamamen
+  ücretsiz. Abonelik yazma yolu yalnız `service_role` (gelecek webhook).
+- Free plan için subscription kaydı üretilmez; okuma hatasında uygulama
+  FREE varsayılanlarına düşer (ücretsiz her zaman çalışır).
 
 ### Tablolar
 

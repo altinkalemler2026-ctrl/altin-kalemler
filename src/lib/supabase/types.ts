@@ -3758,6 +3758,56 @@ export type Database = {
         }
         Relationships: []
       }
+      billing_events: {
+        Row: {
+          amount: number | null
+          created_at: string
+          currency: string | null
+          event_type: string
+          id: string
+          metadata: Json
+          provider: string | null
+          provider_event_id: string | null
+          provider_metadata: Json
+          subscription_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          currency?: string | null
+          event_type: string
+          id?: string
+          metadata?: Json
+          provider?: string | null
+          provider_event_id?: string | null
+          provider_metadata?: Json
+          subscription_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          currency?: string | null
+          event_type?: string
+          id?: string
+          metadata?: Json
+          provider?: string | null
+          provider_event_id?: string | null
+          provider_metadata?: Json
+          subscription_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_events_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       candidate_batch_candidate_results: {
         Row: {
           batch_id: string
@@ -6048,6 +6098,38 @@ export type Database = {
           },
         ]
       }
+      entitlements: {
+        Row: {
+          created_at: string
+          feature_key: string
+          feature_value: Json
+          id: string
+          plan_id: string
+        }
+        Insert: {
+          created_at?: string
+          feature_key: string
+          feature_value: Json
+          id?: string
+          plan_id: string
+        }
+        Update: {
+          created_at?: string
+          feature_key?: string
+          feature_value?: Json
+          id?: string
+          plan_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entitlements_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       excel_question_import_rows: {
         Row: {
           created_at: string
@@ -7363,6 +7445,48 @@ export type Database = {
           is_public_holiday?: boolean
           label?: string
           source_note?: string | null
+        }
+        Relationships: []
+      }
+      plans: {
+        Row: {
+          billing_interval: string
+          created_at: string
+          currency: string
+          display_order: number
+          id: string
+          is_active: boolean
+          is_popular: boolean
+          name: string
+          price: number
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          billing_interval: string
+          created_at?: string
+          currency?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          is_popular?: boolean
+          name: string
+          price?: number
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          billing_interval?: string
+          created_at?: string
+          currency?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          is_popular?: boolean
+          name?: string
+          price?: number
+          slug?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -11490,6 +11614,65 @@ export type Database = {
         }
         Relationships: []
       }
+      subscriptions: {
+        Row: {
+          auto_renew: boolean
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          expires_at: string | null
+          id: string
+          plan_id: string
+          provider: string
+          provider_customer_id: string | null
+          provider_subscription_id: string | null
+          started_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          auto_renew?: boolean
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          plan_id: string
+          provider?: string
+          provider_customer_id?: string | null
+          provider_subscription_id?: string | null
+          started_at?: string
+          status: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_renew?: boolean
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          plan_id?: string
+          provider?: string
+          provider_customer_id?: string | null
+          provider_subscription_id?: string | null
+          started_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subtopics: {
         Row: {
           created_at: string
@@ -13573,6 +13756,7 @@ export type Database = {
         Args: { p_request_id: string; p_staging_ids: string[] }
         Returns: Json
       }
+      admin_operasyon_sagligi: { Args: never; Returns: Json }
       admin_question_edit: {
         Args: {
           p_cognitive_type?: string
@@ -13740,6 +13924,22 @@ export type Database = {
       }
       admin_uretim_talimat_baglami: {
         Args: { p_request_id: string }
+        Returns: Json
+      }
+      admin_yarisma_detay: { Args: { p_competition_id: string }; Returns: Json }
+      admin_yarisma_iptal: {
+        Args: { p_competition_id: string; p_reason?: string }
+        Returns: Json
+      }
+      admin_yarismalar_listesi: {
+        Args: {
+          p_days?: number
+          p_grade?: number
+          p_limit?: number
+          p_offset?: number
+          p_status?: string
+          p_subject_id?: string
+        }
         Returns: Json
       }
       advance_competition_progress: {
@@ -14090,6 +14290,7 @@ export type Database = {
         Args: { p_staging_question_id: string }
         Returns: Json
       }
+      get_effective_entitlements: { Args: never; Returns: Json }
       get_excel_import_batch_summary: {
         Args: { p_import_batch_id: string }
         Returns: {
@@ -14114,6 +14315,7 @@ export type Database = {
         Args: { p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      get_my_subscription: { Args: never; Returns: Json }
       get_my_weekly_usage: { Args: never; Returns: Json }
       get_originality_verification_report: {
         Args: { p_staging_question_id: string }
@@ -14129,6 +14331,7 @@ export type Database = {
         Args: { p_subject_id: string }
         Returns: Json
       }
+      get_public_plans: { Args: never; Returns: Json }
       get_question_base_eligibility: {
         Args: { p_question_id: string }
         Returns: {
