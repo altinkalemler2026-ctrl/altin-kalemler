@@ -25,6 +25,12 @@
 --   T15  uygunluk bayrağının karar düzeyinde doğrulanması
 --   T16  haftalık seçim probe'u: uygun soru görünür, zorla yerleşen erken içerik görünmez
 --   T17  antrenman seçim yolu (select_training_questions): erken içerik elenir
+--   T18  preview dönüş-tipi geçişi: DROP/CREATE kalıbı sürüklenmiş imzayı
+--        şifalandırır (QA zincir 171 kök nedeni "cannot change return type")
+--   T19  ACL katmanlama (171+199): private kapı anon+authenticated'a KAPALI;
+--        private yazıcı anon'a KAPALI, authenticated 199 sözleşmesiyle AÇIK;
+--        service_role + public wrapper erişimleri tam; runtime: kapı
+--        permission denied, yazıcı iç kapıya ulaşır (A3)
 -- ============================================================================
 \set ON_ERROR_STOP on
 
@@ -105,6 +111,13 @@ DECLARE
   n                 integer;
   v_ids             uuid[];
   v_res             jsonb;
+  v_retset          boolean;
+  v_is_record       boolean;
+  v_all_len         integer;
+  v_in_first_uuid   boolean;
+  v_result          text;
+  v_drift_msg       text;
+  v_acl_ok          boolean;
 BEGIN
   -- ==========================================================================
   -- S0 FIXTURE'LAR
@@ -523,8 +536,242 @@ BEGIN
   RAISE NOTICE 'T17 PASS: antrenman seçimi işlenmiş alt konuyu verdi, ileri alt konuyu eledi (new_count=%).',
     coalesce(v_res->>'new_count','?');
 
+  -- ==========================================================================
+  -- T18 PREVIEW DÖNÜŞ-TİPİ GEÇİŞİ (DROP/CREATE kalıbı) — REGRESYON
+  -- ==========================================================================
+  -- Kök neden (QA zinciri 171): Postgres CREATE OR REPLACE ile dönüş tipini
+  -- değiştirmeye izin VERMEZ; taslak döneminden kalma farklı dönüş tipli
+  -- weekly_vault_plan_preview(uuid) varsa CREATE "cannot change return type"
+  -- ile patlar ve zincir durur. 171 bu nesneyi artık DROP/CREATE kalıbıyla
+  -- geçirir ve FINAL_171 (1b) dönüş şeklini kenetler. Bu test kök nedeni ve
+  -- şifa kalıbını kendi transaction'ında simüle eder; sondaki ROLLBACK canlı
+  -- nesneyi geri getirir.
+  PERFORM public._q171_reset_role();
+
+  -- (a) Canlı nesne dönüş şekli: 10 kolonlu TABLE — güvenilir kontrol:
+  --     pg_get_function_result()'ın TAM TABLE(...) sözleşmesi birebir
+  --     (FINAL_171 1b ile aynı; isim+tip+sıra tek kesin kaynakta).
+  --     KATALOG GERÇEĞİ (ölçümler): TABLE kolonları proargmodes'ta 't'
+  --     modundadır ({i, t×10}); proallargtypes GİRİŞ argümanını (uuid) ilk
+  --     eleman olarak içerir (11 eleman). Bu iki gerçek ayrıca doğrulanır.
+  SELECT p.proretset,
+         p.prorettype = 'record'::regtype,
+         array_length(p.proallargtypes, 1),
+         p.proallargtypes[1] = 'uuid'::regtype,
+         pg_get_function_result(p.oid)
+    INTO v_retset, v_is_record, v_all_len, v_in_first_uuid, v_result
+    FROM pg_proc p
+   WHERE p.oid = to_regprocedure('public.weekly_vault_plan_preview(uuid)');
+
+  IF v_retset IS DISTINCT FROM TRUE
+     OR v_is_record IS DISTINCT FROM TRUE
+     OR v_all_len IS DISTINCT FROM 11
+     OR v_in_first_uuid IS DISTINCT FROM TRUE
+     OR v_result IS DISTINCT FROM
+        'TABLE(vault_id uuid, vault_code text, plan_status text, version_no integer, alt_konu_id uuid, ad text, hedef integer, yerlesen bigint, eksik bigint, not_ text)'
+  THEN
+    RAISE EXCEPTION 'T18 FAIL: canlı preview dönüş şekli beklenen TABLE sözleşmesi değil (retset=%, record=%, all_len=%, in_first_uuid=%, result=%).',
+      v_retset, v_is_record, v_all_len, v_in_first_uuid, v_result;
+  END IF;
+
+  -- (b) Sürüklenme simülasyonu: eski taslak imzası (RETURNS jsonb) enjekte et.
+  DROP FUNCTION public.weekly_vault_plan_preview(uuid);
+  CREATE FUNCTION public.weekly_vault_plan_preview(uuid)
+  RETURNS jsonb LANGUAGE sql AS $t18_legacy$ SELECT '{}'::jsonb $t18_legacy$;
+
+  -- Güvenilir kontrol jsonb stub'ı REDDETMELİ (FINAL_171 1b aynı koşullar:
+  -- retset=false, record=false, result='jsonb' → kenet hiçbir koşulda geçmez).
+  SELECT p.proretset,
+         p.prorettype = 'record'::regtype,
+         pg_get_function_result(p.oid)
+    INTO v_retset, v_is_record, v_result
+    FROM pg_proc p
+   WHERE p.oid = to_regprocedure('public.weekly_vault_plan_preview(uuid)');
+
+  IF v_retset IS DISTINCT FROM FALSE
+     OR v_is_record IS DISTINCT FROM FALSE
+     OR v_result IS DISTINCT FROM 'jsonb'
+  THEN
+    RAISE EXCEPTION 'T18 FAIL: jsonb stub tek-değerli dönüş olarak görünmedi (retset=%, record=%, result=%) — kontrol semantiği bozuk.',
+      v_retset, v_is_record, v_result;
+  END IF;
+
+  -- Naif CREATE OR REPLACE aynı imzada tip değiştiremez (kök neden kanıtı).
+  BEGIN
+    CREATE OR REPLACE FUNCTION public.weekly_vault_plan_preview(uuid)
+    RETURNS TABLE (vault_id uuid, vault_code text, plan_status text,
+                   version_no integer, alt_konu_id uuid, ad text,
+                   hedef integer, yerlesen bigint, eksik bigint, not_ text)
+    LANGUAGE sql AS $t18_naive$
+      SELECT NULL::uuid, NULL::text, NULL::text, NULL::integer, NULL::uuid,
+             NULL::text, NULL::integer, NULL::bigint, NULL::bigint, NULL::text
+    $t18_naive$;
+    v_drift_msg := NULL;
+  EXCEPTION WHEN OTHERS THEN
+    v_drift_msg := SQLERRM;
+  END;
+
+  IF v_drift_msg IS NULL THEN
+    RAISE EXCEPTION 'T18 FAIL: dönüş tipi değişimi engellenmedi — kök neden kanıtı geçersiz.';
+  END IF;
+  IF v_drift_msg NOT ILIKE '%change return type%'
+     AND v_drift_msg NOT ILIKE '%dönüş tipi%'
+  THEN
+    RAISE EXCEPTION 'T18 FAIL: beklenmeyen hata: %', v_drift_msg;
+  END IF;
+
+  -- (c) Şifa kalıbı (171'in taşıdığı geçiş): DROP IF EXISTS + CREATE OR REPLACE.
+  DROP FUNCTION IF EXISTS public.weekly_vault_plan_preview(uuid);
+  CREATE OR REPLACE FUNCTION public.weekly_vault_plan_preview(uuid)
+  RETURNS TABLE (vault_id uuid, vault_code text, plan_status text,
+                 version_no integer, alt_konu_id uuid, ad text,
+                 hedef integer, yerlesen bigint, eksik bigint, not_ text)
+  LANGUAGE sql AS $t18_healed$
+    SELECT NULL::uuid, NULL::text, NULL::text, NULL::integer, NULL::uuid,
+           NULL::text, NULL::integer, NULL::bigint, NULL::bigint, NULL::text
+  $t18_healed$;
+
+  -- (d) Geçişten sonra şekil keneti yine geçmeli (canlı nesne ROLLBACK'le dönecek).
+  --     Aynı güvenilir kontrol (pg_get_function_result tam TABLE sözleşmesi);
+  --     katalog gerçeği stub için de geçerlidir: proallargtypes girişle başlar
+  --     (giriş adı isimsiz olabilir; tip sırası ve tam sözleşme aynıdır).
+  SELECT p.proretset,
+         p.prorettype = 'record'::regtype,
+         array_length(p.proallargtypes, 1),
+         p.proallargtypes[1] = 'uuid'::regtype,
+         pg_get_function_result(p.oid)
+    INTO v_retset, v_is_record, v_all_len, v_in_first_uuid, v_result
+    FROM pg_proc p
+   WHERE p.oid = to_regprocedure('public.weekly_vault_plan_preview(uuid)');
+
+  IF v_retset IS DISTINCT FROM TRUE
+     OR v_is_record IS DISTINCT FROM TRUE
+     OR v_all_len IS DISTINCT FROM 11
+     OR v_in_first_uuid IS DISTINCT FROM TRUE
+     OR v_result IS DISTINCT FROM
+        'TABLE(vault_id uuid, vault_code text, plan_status text, version_no integer, alt_konu_id uuid, ad text, hedef integer, yerlesen bigint, eksik bigint, not_ text)'
+  THEN
+    RAISE EXCEPTION 'T18 FAIL: DROP/CREATE geçişi beklenen TABLE sözleşmesini kuramadı (retset=%, record=%, all_len=%, in_first_uuid=%, result=%).',
+      v_retset, v_is_record, v_all_len, v_in_first_uuid, v_result;
+  END IF;
+  RAISE NOTICE 'T18 PASS: naif CREATE OR REPLACE dönüş tipini değiştiremedi (kök neden); DROP/CREATE kalıbı sürüklenmiş imzayı beklenen TABLE''a geçirdi.';
+
+  -- ==========================================================================
+  -- T19 PRIVATE YAZICI/KAPI ACL KATMANLAMA REGRESYONU (171 + 199 sözleşmesi)
+  -- ==========================================================================
+  -- Doğru sözleşme (zincir gerçeği — birebir regprocedure kimlikleriyle):
+  --   * private.weekly_placement_gate(uuid,uuid,uuid) — 171 KAPALI tutar:
+  --     anon da authenticated da EXECUTE alamaz (panel, private kapıyı
+  --     SECURITY DEFINER public sarmalayıcı arkasından görür; 199 bunu
+  --     hiçbir aşamada açmaz).
+  --   * private.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid) —
+  --     anon KAPALI (FINAL_171 ve FINAL_199 birlikte yasaklar);
+  --     authenticated AÇIK: zincirin SONRAKİ adımı 199'un KASITLI ikinci
+  --     171c GRANT'idir (INVOKER public sarmalayıcının gövdesi çağıran
+  --     rolle koşar; FINAL_199 assert eder; A3 E2E doğrular). Eski T19 bu
+  --     dalı 171-dönemi gerçeğiyle kıyaslıyordu → yanlış FAIL (199
+  --     sözleşmesi regresyonu olarak düzeltildi).
+  --   * service_role ve public wrapper erişimleri aynen korunur (b).
+  PERFORM public._q171_reset_role();
+
+  -- (a1) Private kapı: her iki istemci rolü de kapalı olmalı.
+  IF has_function_privilege('authenticated','private.weekly_placement_gate(uuid,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'T19 FAIL: private kapı authenticated''e açık (171 kapanışı bozuk).';
+  END IF;
+  IF has_function_privilege('anon','private.weekly_placement_gate(uuid,uuid,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'T19 FAIL: private kapı anon''a açık (171 kapanışı bozuk).';
+  END IF;
+
+  -- (a2) Private yazıcı: anon kapalı; authenticated = 199 sözleşmesi (açık).
+  IF has_function_privilege('anon','private.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'T19 FAIL: private yazıcı anon''a açık (FINAL_171 ve FINAL_199 bunu yasaklar).';
+  END IF;
+  IF NOT has_function_privilege('authenticated','private.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'T19 FAIL: private yazıcıda authenticated EXECUTE yok — 199 zinciri kırık (panel yazma yolu ve A3 kırılır).';
+  END IF;
+  RAISE NOTICE 'T19 PASS (a): kapı kapalı (anon+authenticated); yazıcı anon''a kapalı, authenticated 199 sözleşmesiyle açık.';
+
+  -- (b) Statik matris: service_role erişimi + public wrapper GRANT'ları tam.
+  IF NOT (has_function_privilege('service_role','private.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)','EXECUTE')
+          AND has_function_privilege('service_role','private.weekly_placement_gate(uuid,uuid,uuid)','EXECUTE')
+          AND has_function_privilege('authenticated','public.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)','EXECUTE')
+          AND has_function_privilege('service_role','public.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)','EXECUTE')
+          AND NOT has_function_privilege('anon','public.place_question_in_weekly_vault(uuid,uuid,uuid,text,uuid)','EXECUTE'))
+  THEN
+    RAISE EXCEPTION 'T19 FAIL: beklenen EXECUTE matrisi bozuk (service_role / public wrapper GRANT''ları).';
+  END IF;
+
+  -- (c) Runtime (authenticated oturumu).
+  EXECUTE 'RESET ROLE';
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM set_config('request.jwt.claims',
+                     json_build_object('role','authenticated','sub', c_student)::text, true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  PERFORM set_config('request.jwt.claim.sub', c_student::text, true);
+
+  -- (c1) Private KAPI'ya doğrudan çağrı nesne-ACL redi VERMELİ
+  --      (171 kapanışının canlı kanıtı).
+  BEGIN
+    PERFORM private.weekly_placement_gate(
+      '171e171e-9000-4000-8000-0000000000ff'::uuid,
+      '171e171e-9000-4000-8000-0000000000fe'::uuid,
+      NULL);
+    RAISE EXCEPTION 'T19 FAIL: authenticated private kapıyı doğrudan çalıştırdı (REVOKE çalışmıyor).';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE '%permission denied%' THEN
+      RAISE EXCEPTION 'T19 FAIL: kapıda beklenmeyen yetki hatası (ACL redi değil): %', SQLERRM;
+    END IF;
+  END;
+
+  -- (c2) Private YAZICI'ya doğrudan çağrı İÇ KAPIYA ULAŞMALI —
+  --      'permission denied' DÖNMEMELİ (199'un authenticated EXECUTE'u
+  --      canlı; A3 semantiği). Nesne-ACL redi = 199 sözleşmesi kırık.
+  --      Yetkisiz aktörün YAZIM redisi beklenen sonuçtur (yazım kararının
+  --      kendisi T08–T12'nin işidir; burada ölçülen yalnız ACL zinciri).
+  BEGIN
+    PERFORM private.place_question_in_weekly_vault(
+      '171e171e-9000-4000-8000-0000000000ff'::uuid,
+      '171e171e-9000-4000-8000-0000000000fe'::uuid,
+      NULL, 'manual', c_student);
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%permission denied%' THEN
+      RAISE EXCEPTION 'T19 FAIL: private yazıcıda nesne-ACL redi — 199 zinciri kırık: %', SQLERRM;
+    END IF;
+  END;
+  RAISE NOTICE 'T19 PASS (c): kapı permission denied veriyor; yazıcı 199 EXECUTE ile iç kapıya ulaşıyor.';
+
+  -- (d) Runtime: public sarmalayıcı A3 semantiğiyle iç kapıya ULAŞMALI —
+  --     "permission denied" gelirse wrapper/GRANT zinciri kopuktur. İç
+  --     fail-closed redler bilinçli olarak BAŞARILI sayılır: yetkisiz
+  --     (admin olmayan) oturumun REDDEDİLMESİ beklenen davranıştır; burada
+  --     ölçülen şey ACL zinciridir, kararın kendisi değil. WHEN OTHERS +
+  --     'permission denied' denetimi A3 sözleşmesinin birebir aynıdır.
+  --     Kabul geri dönmesi bayrakla dışarıda yakalanır ki FAIL kendi
+  --     raise'ı handler'a düşmesin.
+  v_acl_ok := false;
+  BEGIN
+    PERFORM public.place_question_in_weekly_vault(
+      '171e171e-9000-4000-8000-0000000000ff'::uuid,
+      '171e171e-9000-4000-8000-0000000000fe'::uuid,
+      NULL, 'manual', c_student);
+    v_acl_ok := true;
+  EXCEPTION WHEN OTHERS THEN
+    -- A3 sözleşmesi birebir: tek yasak nesne-ACL redi; iç kapı/content
+    -- redleri (42501/P0001/diğer) GRANT zincirinin TAM olduğunun kanıtıdır.
+    IF SQLERRM LIKE '%permission denied%' THEN
+      RAISE EXCEPTION 'T19 FAIL: public sarmalayıcı nesne-ACL redi verdi (DEFINER/GRANT zinciri kopuk): %', SQLERRM;
+    END IF;
+  END;
+
+  IF v_acl_ok THEN
+    RAISE EXCEPTION 'T19 FAIL: yetkisiz (admin olmayan) oturum yerleşim kabulü aldı — fail-closed iç kontroller bozuk.';
+  END IF;
+  RAISE NOTICE 'T19 PASS: kapı istemci rollerine kapalı; yazıcı anon''a kapalı + authenticated 199 sözleşmesi açık; kapı permission denied, yazıcı/public wrapper iç kapıya ulaştı.';
+
+  PERFORM public._q171_reset_role();
+
   RAISE NOTICE '================================================================';
-  RAISE NOTICE 'QA171 KABUL TAKIMI: 17 test geçti (işlemler ROLLBACK ediliyor).';
+  RAISE NOTICE 'QA171 KABUL TAKIMI: 19 test geçti (işlemler ROLLBACK ediliyor).';
   RAISE NOTICE '================================================================';
 END
 $qa171$;

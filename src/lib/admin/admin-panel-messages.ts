@@ -87,6 +87,18 @@ export const ADMIN_NAV_ITEMS = [
     href: "/admin/curriculum-teaching",
   },
   {
+    title: "Yarışmalar",
+    description:
+      "Yarışmaları filtreleyin, oyuncu ve soru akışını izleyin; başlamamış yarışmaları iptal edin.",
+    href: "/admin/yarismalar",
+  },
+  {
+    title: "Operasyon Sağlığı",
+    description:
+      "Kuyruk durumu, aktif işler, başarısız kalemler ve worker kalp atışları (salt okunur).",
+    href: "/admin/operasyon",
+  },
+  {
     title: "Denetim Kaydı",
     description: "Soru düzenleme işlemlerinin denetim kaydı (salt okunur).",
     href: "/admin/audit",

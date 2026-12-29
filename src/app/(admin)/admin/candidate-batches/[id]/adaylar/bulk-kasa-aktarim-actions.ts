@@ -42,11 +42,17 @@ import { parseBatchUuid } from "@/lib/admin/candidate-batches-errors"
 /** Tek koşuda aktarılabilecek azami aday sayısı (yerleşim RPC kalıbıyla uyumlu). */
 const MAX_BULK_KASA_AKTARIM_CANDIDATES = 100
 
-/** Yetki üçlüsü — 178/171 panel akışının aynası; asıl kapı RPC'nin kendi DB kontrolüdür. */
+/**
+ * Yetki kümesi — 178∩171 KESİŞİMİ (AK-12 düzeltmesi):
+ *   171 yazıcı: ai.manage ∨ questions.approve ∨ questions.edit;
+ *   178 çözümleyici: ai.manage ∨ questions.approve.
+ * Akış önce 178'i çağırdığı için soru-düzenleme-only operatör TS kapısını
+ * geçip her satırda 42501 alıyordu; TS kapısı DB'nin gerçekten kabul
+ * ettiği kümeye daraltıldı (fail-closed eşitlik). Asıl kapı yine RPC'lerdir.
+ */
 const KASA_TRANSFER_PERMISSIONS = [
   "ai.manage",
   "questions.approve",
-  "questions.edit",
 ] as const
 
 type GenericRpc = (

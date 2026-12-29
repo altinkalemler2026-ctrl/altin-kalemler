@@ -23,6 +23,8 @@ const redirectMock = vi.hoisted(() =>
 )
 const hasPermissionMock = vi.hoisted(() => vi.fn())
 const getDetailMock = vi.hoisted(() => vi.fn())
+/** 178 hedef RPC'si; varsayılan fail-closed (hata → bölüm görünmez). */
+const kasaHedefRpcMock = vi.hoisted(() => vi.fn())
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => redirectMock(url),
@@ -216,11 +218,18 @@ beforeEach(() => {
   redirectMock.mockClear()
   hasPermissionMock.mockReset()
   getDetailMock.mockReset()
+  kasaHedefRpcMock.mockReset()
+  kasaHedefRpcMock.mockResolvedValue({
+    data: null,
+    error: { message: "fonksiyon tanımsız (test varsayılanı)" },
+  })
 
   hasPermissionMock.mockResolvedValue(true)
 
   createClientMock.mockImplementation(async () => ({
     auth: { getUser: getUserMock },
+    // 178 admin_candidate_vault_hedefi okuma RPC'si (salt okunur).
+    rpc: kasaHedefRpcMock,
   }))
 })
 
@@ -536,5 +545,99 @@ describe("AdminCandidateBatchDetailPage — karar yazma yeteneği sözleşmesi (
 
     expect(errHtml).toContain('role="alert"')
     expect(errHtml).toContain("Bu karar için aday uygun değil.")
+  })
+})
+
+describe("AdminCandidateBatchDetailPage — 178 haftalık kasa aktarımı bölümü", () => {
+  function kasaHedefPayload(overrides: Record<string, unknown> = {}) {
+    return {
+      durum: "onay_bekliyor",
+      sebep_kodu: null,
+      sebep_listesi: [],
+      staging_id: "11111111-2222-4333-8444-555555555555",
+      aday_kodu: "QA-TEST-001",
+      talep_id: "fa000001-0000-4000-8000-000000000001",
+      talep_durumu: "approved",
+      sinif: 9,
+      ders: "Matematik",
+      kazanım: "MAT.9.1.1",
+      zorluk: "easy",
+      kasa_id: "9623ce79-8f1a-43da-8b98-1cf7da9a35f8",
+      kasa_kodu: "9.Matematik.kolay.13",
+      kasa_hafta: 13,
+      alt_konu_id: null,
+      alt_konu_adi: null,
+      alt_konu_belirsiz: false,
+      alt_konu_secenekleri: [],
+      soru_id: null,
+      soru_kodu: null,
+      soru_onayli: false,
+      soru_aktif: false,
+      umyelik_id: null,
+      umyelik_durumu: null,
+      yerlesim_id: null,
+      yerlesim_durumu: null,
+      ...overrides,
+    }
+  }
+
+  it("178 hedefi çözüldü (onay bekliyor): talep + hedef kasa onaydan ÖNCE görünür, düğme açılmaz", async () => {
+    mockAuthenticated()
+    getDetailMock.mockResolvedValue({ status: "ok", item: validatingDetail() })
+    kasaHedefRpcMock.mockResolvedValue({
+      data: kasaHedefPayload(),
+      error: null,
+    })
+
+    const result = await AdminCandidateBatchDetailPage(detailPageProps())
+    const { renderToString } = await import("react-dom/server")
+    const html = renderToString(result)
+
+    expect(kasaHedefRpcMock).toHaveBeenCalledWith(
+      "admin_candidate_vault_hedefi",
+      { p_staging_question_id: "11111111-2222-4333-8444-555555555555" },
+    )
+    expect(html).toContain("Haftalık kasa aktarımı")
+    expect(html).toContain("9.Matematik.kolay.13")
+    expect(html).toContain("fa000001…0001")
+    // Onay bekliyor: aktarım formu/düğmesi render EDİLMEZ.
+    expect(html).not.toContain("<form")
+    expect(html).toContain("nihai onay bekleniyor")
+  })
+
+  it("178 RPC hatası/tanımsız: bölüm hiç görünmez (fail-closed, hedef tahmini yok)", async () => {
+    mockAuthenticated()
+    getDetailMock.mockResolvedValue({ status: "ok", item: validatingDetail() })
+    // beforeEach varsayılanı: RPC hata döner.
+
+    const result = await AdminCandidateBatchDetailPage(detailPageProps())
+    const { renderToString } = await import("react-dom/server")
+    const html = renderToString(result)
+
+    expect(html).not.toContain("Haftalık kasa aktarımı")
+  })
+
+  it("178 engelli hedef: somut gerekçeli kırmızı bant, aktarım düğmesi yok", async () => {
+    mockAuthenticated()
+    getDetailMock.mockResolvedValue({ status: "ok", item: validatingDetail() })
+    kasaHedefRpcMock.mockResolvedValue({
+      data: kasaHedefPayload({
+        durum: "engelli",
+        sebep_kodu: "kapsam_uyumsuz",
+        sebep_listesi: [
+          "9.Fizik.orta.22 haftalık (weekly) bir kasa değil (academic); haftalık aktarım kapalı.",
+        ],
+      }),
+      error: null,
+    })
+
+    const result = await AdminCandidateBatchDetailPage(detailPageProps())
+    const { renderToString } = await import("react-dom/server")
+    const html = renderToString(result)
+
+    expect(html).toContain("Aktarım durduruldu")
+    expect(html).toContain("(kapsam_uyumsuz)")
+    expect(html).toContain("haftalık aktarım kapalı")
+    expect(html).not.toContain("<form")
   })
 })
