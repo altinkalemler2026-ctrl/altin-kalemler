@@ -13,6 +13,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const createClientMock = vi.hoisted(() => vi.fn())
 const fromMock = vi.hoisted(() => vi.fn())
 const decideTeacherReviewActionMock = vi.hoisted(() => vi.fn())
+const getUserMock = vi.hoisted(() => vi.fn())
+const rpcMock = vi.hoisted(() => vi.fn())
+
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT:${url}`)
+  },
+}))
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: createClientMock,
@@ -99,8 +107,18 @@ beforeEach(() => {
   fromMock.mockReset()
   decideTeacherReviewActionMock.mockReset()
 
+  // AK-17: sayfa artık oturum + questions.view kontrolü yapıyor.
+  getUserMock.mockReset()
+  rpcMock.mockReset()
+  getUserMock.mockResolvedValue({
+    data: { user: { id: "99999999-8888-4000-8000-000000000901" } },
+  })
+  rpcMock.mockResolvedValue({ data: true, error: null })
+
   createClientMock.mockImplementation(async () => ({
     from: fromMock,
+    auth: { getUser: getUserMock },
+    rpc: rpcMock,
   }))
 
   fromMock.mockImplementation((table: string) =>
@@ -140,5 +158,78 @@ describe("TeacherReviewsPage — görünen başlık (F3)", () => {
     expect(html).toContain("İnsan incelemesi")
     expect(html).toContain("Bekleyen kayıt:")
     expect(decideTeacherReviewActionMock).not.toHaveBeenCalled()
+  })
+})
+
+// --- AK-17: sayfa düzeyi yetki kapıları + güvenli hata metinleri ---
+
+function mockUnauthenticated() {
+  getUserMock.mockResolvedValue({ data: { user: null } })
+}
+
+function mockDenied() {
+  rpcMock.mockResolvedValue({ data: false, error: null })
+}
+
+describe("TeacherReviewsPage — AK-17 auth gates", () => {
+  it("oturum yoksa /login'e yönlendirir ve sorgu yapmaz", async () => {
+    mockUnauthenticated()
+    await expect(renderPage()).rejects.toThrow("REDIRECT:/login")
+    expect(fromMock).not.toHaveBeenCalled()
+  })
+
+  it("questions.view yoksa /dashboard'a yönlendirir (fail-closed)", async () => {
+    mockDenied()
+    await expect(renderPage()).rejects.toThrow("REDIRECT:/dashboard")
+    expect(fromMock).not.toHaveBeenCalled()
+  })
+
+  it("izin RPC hatası yönlendirir (hata = ret)", async () => {
+    rpcMock.mockResolvedValue({ data: null, error: { message: "db down" } })
+    await expect(renderPage()).rejects.toThrow("REDIRECT:/dashboard")
+  })
+})
+
+describe("TeacherReviewsPage — AK-17 güvenli hata + enum etiketleri", () => {
+  it("kuyruk sorgusu hatasında ham DB metni gösterilmez", async () => {
+    tableResults = {
+      ai_teacher_review_runs: {
+        data: [],
+        error: { message: "connection to db-01.internal failed: secret-host" },
+      },
+    }
+    const html = await renderPage()
+    expect(html).toContain("İnceleme kuyruğu şu anda okunamadı")
+    expect(html).not.toContain("db-01.internal")
+    expect(html).not.toContain("secret-host")
+  })
+
+  it("risk seviyesi Türkçe etiketle gösterilir (ham enum görünür metin değil)", async () => {
+    tableResults = {
+      ai_teacher_review_runs: { data: [RUN] },
+      ai_question_staging: { data: [STAGING_QUESTION] },
+      subjects: { data: [SUBJECT] },
+      ai_teacher_correction_proposals: { data: [] },
+      ai_teacher_review_issues: { data: [] },
+    }
+    const html = await renderPage()
+    expect(html).toContain("Risk:")
+    expect(html).toContain("Orta")
+    expect(html).not.toContain(">medium<")
+  })
+
+  it("Reddet düğmesi tek tıkla submit etmez; onay adımı gerekir", async () => {
+    tableResults = {
+      ai_teacher_review_runs: { data: [RUN] },
+      ai_question_staging: { data: [STAGING_QUESTION] },
+      subjects: { data: [SUBJECT] },
+      ai_teacher_correction_proposals: { data: [] },
+      ai_teacher_review_issues: { data: [] },
+    }
+    const html = await renderPage()
+    // Onaylanmamış durumda Reddet bir type="button" düğmesidir.
+    expect(html).toContain("Reddet")
+    expect(html).not.toContain('value="rejected"')
+    expect(html).not.toContain("Onayla ve")
   })
 })

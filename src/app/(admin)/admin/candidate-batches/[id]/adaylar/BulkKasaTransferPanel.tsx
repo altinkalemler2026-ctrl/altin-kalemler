@@ -31,6 +31,15 @@ import {
 export interface BulkKasaTransferPanelProps {
   batchId: string
   candidates: BulkCandidateRow[]
+
+  /** AK-17: ortak aday havuzundan gelen seçim kümesi; verilmezse panel
+   *  kendi seçim state'ini tutar. */
+  selected?: string[]
+  onSelectionChange?: (ids: string[]) => void
+  /** AK-17: sayfadaki ortak havuz seçimi üstlendiğinde panelin kendi
+   *  seçim tablosu gizlenir; yazma akışı (önizle→uygula / not→gönder)
+   *  aynı kalır ve tüm seçili adayları kapsar. */
+  hideSelectionTable?: boolean
 }
 
 const KASA_SATIR_DURUM_ETIKETLERI: Record<BulkKasaSatirDurumu, string> = {
@@ -53,10 +62,29 @@ function isNextRedirectError(error: unknown): boolean {
 export default function BulkKasaTransferPanel({
   batchId,
   candidates,
+  selected: externalSelected,
+  onSelectionChange,
+  hideSelectionTable,
 }: BulkKasaTransferPanelProps) {
   const [subjectFilter, setSubjectFilter] = useState<string>("")
   const [gradeFilter, setGradeFilter] = useState<string>("")
-  const [selected, setSelected] = useState<string[]>([])
+  // AK-17: sayfadaki ortak aday havuzu seçimi dışarıdan verildiğinde panel
+  // dış state'i kullanır; verilmezse kendi state'ini korur (mevcut
+  // kullanım/testler değişmez).
+  const [innerSelected, setInnerSelected] = useState<string[]>([])
+  const selected = externalSelected ?? innerSelected
+  function setSelected(
+    next: string[] | ((prev: string[]) => string[]),
+  ) {
+    if (onSelectionChange) {
+      onSelectionChange(
+        typeof next === "function" ? next(selected) : next,
+      )
+    } else {
+      setInnerSelected(next)
+    }
+  }
+
   const [preview, setPreview] = useState<BulkKasaAktarimSonucu | null>(null)
   const [assignment, setAssignment] = useState<BulkKasaAktarimSonucu | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -233,6 +261,7 @@ export default function BulkKasaTransferPanel({
       </div>
 
       {/* Filtreler + seçim ---------------------------------------------- */}
+      {!hideSelectionTable && (
       <fieldset className="space-y-2 rounded-xl border border-gray-200 p-4">
         <legend className="px-1 text-sm font-semibold text-gray-900">
           Aday seçimi ({selected.length} seçili)
@@ -344,6 +373,7 @@ export default function BulkKasaTransferPanel({
           )}
         </ul>
       </fieldset>
+      )}
 
       {/* Önizleme + aktarma ---------------------------------------------- */}
       <div className="space-y-3">

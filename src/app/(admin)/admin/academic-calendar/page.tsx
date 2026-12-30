@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation"
+import ConfirmSubmit from "@/components/admin/ConfirmSubmit"
 import { createClient } from "@/lib/supabase/server"
 import { CALENDAR_ERROR_MESSAGES } from "@/lib/admin/academic-calendar-errors"
 import {
@@ -352,22 +353,24 @@ export default async function AcademicCalendarPage({
                           name="week"
                           value={row.week}
                         />
-                        <button
-                          type="submit"
-                          disabled={started}
-                          title={
-                            started
-                              ? "Başlamış haftalar silinemez."
-                              : undefined
-                          }
-                          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                            started
-                              ? "cursor-not-allowed bg-gray-100 text-gray-400"
-                              : "bg-red-700 text-white hover:bg-red-800"
-                          }`}
-                        >
-                          Sil
-                        </button>
+                        {started ? (
+                          <button
+                            type="button"
+                            disabled
+                            title="Başlamış haftalar silinemez."
+                            className="cursor-not-allowed rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-400"
+                          >
+                            Sil
+                          </button>
+                        ) : (
+                          /* AK-17: hafta silme geri alınamaz — onay adımı. */
+                          <ConfirmSubmit
+                            label="Sil"
+                            confirmLabel="Evet, sil"
+                            danger
+                            className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800"
+                          />
+                        )}
                       </form>
                     </div>
                   </li>

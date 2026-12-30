@@ -60,6 +60,31 @@ export const OPERASYON_MESSAGES = {
   dagitimHataLabel: "Dağıtım hatası",
   orneklerTitle: "Hata örnekleri",
   uretilmeLabel: "Pano üretim zamanı",
+  // --- AK-17 Komuta Merkezi ---
+  ribbonClear: "Aktif istisna yok: kuyruklar akıyor, eşik aşımı ve bayat çalışan yok.",
+  ribbonStalledTitle: "Kuyruk durmuş görünüyor",
+  ribbonStaleAgeTitle: "Bekleme süresi eşiği aştı",
+  ribbonDeadWorkerTitle: "Çalışan kalbi durdu",
+  ribbonErrorTitle: "Son 24 saatte hata birikti",
+  ageEsikLabel: "eşik",
+  yasTitleKuyruk: "Kuyruk yaşı (en eski bekleyen iş)",
+  geninlikDagilim: "Kuyruk genişliği dağılımı",
+  teknikBilgi: "Teknik tanımlayıcı",
+  workerKalbi: "Son kalp atışı",
+  workerIslenen: "işlenen",
+  kasaTitle: "Haftalık kasa doluluk durumu",
+  kasaEmpty:
+    "Kasa doluluğunu toplayan bir sunucu ucu bulunmuyor (backend kararı bekliyor). Aday bazlı hedef kasa durumu paket aday detayındadır.",
+  olayAkisiTitle: "Olay akışı (denetim kaydı)",
+  olayAkisiGizli: "Denetim kaydı bu rol için kapalıdır (audit.view gerekir).",
+  olayAkisiBos: "Denetim kaydında kayıt yok.",
+  olayAkisiTumu: "Denetim kaydının tamamı →",
+  oneriKuyruk: "Aday paketlerini aç →",
+  oneriAudit: "Denetim kaydını aç →",
+  oneriTalepler: "Üretim taleplerini aç →",
+  durumCalisiyor: "Çalışıyor",
+  durumDurdu: "Durdu",
+  durumBilinmiyor: "Bilinmiyor",
 } as const
 
 // ------------------------------------------------------------
@@ -175,6 +200,73 @@ function asOrnekler(value: unknown): Array<Record<string, string | null>> {
       }
       return out
     })
+}
+
+/**
+ * AK-17 — Son savunma katmanı: sayfalar null / eksik alanlı / tip dışı
+ * nesneler karşısında ÇÖKMEMELİ. `mapOperasyonSagligi` gerçek RPC çıktısını
+ * zaten normalize eder; bu yardımcı tip dışı girdide (istisna veri, test
+ * fixture'ı) tüm bölümleri güvenli varsayılanlarla doldurur ve null/
+ * obje-olmayan girdide null döner (hata ekranı yoluna düşer).
+ */
+export function guvenliOperasyonSagligi(
+  ham: OperasyonSagligi | null | undefined,
+): OperasyonSagligi | null {
+  if (!ham || typeof ham !== "object") return null
+  return {
+    uretilme_at: ham.uretilme_at ?? null,
+    kuyruklar: (ham.kuyruklar ?? []).map((k) => ({
+      kuyruk: k?.kuyruk ?? "bilinmeyen",
+      durum: k?.durum ?? "",
+      gerekce: k?.gerekce ?? null,
+      guncellendi_at: k?.guncellendi_at ?? null,
+    })),
+    aktif_isler: (ham.aktif_isler ?? []).map((j) => ({
+      id: j?.id ?? "bilinmeyen",
+      tur: j?.tur ?? "",
+      grup: j?.grup ?? "",
+      kuyruk: j?.kuyruk ?? "",
+      durum: j?.durum ?? "",
+      toplam: j?.toplam ?? 0,
+      islenen: j?.islenen ?? 0,
+      atlanan: j?.atlanan ?? 0,
+      hata: j?.hata ?? 0,
+      kota_mesaji: j?.kota_mesaji ?? null,
+      created_at: j?.created_at ?? null,
+    })),
+    geninlik: {
+      ai_jobs: ham.geninlik?.ai_jobs ?? {},
+      gate_gorevleri: ham.geninlik?.gate_gorevleri ?? {},
+      gate_koslari_acik: ham.geninlik?.gate_koslari_acik ?? 0,
+      denetim_kalemleri: ham.geninlik?.denetim_kalemleri ?? {},
+      recalc_bekleyen: ham.geninlik?.recalc_bekleyen ?? 0,
+      dagitim_aktif: ham.geninlik?.dagitim_aktif ?? 0,
+    },
+    yas: {
+      ai_job: ham.yas?.ai_job ?? null,
+      gate_gorev: ham.yas?.gate_gorev ?? null,
+      denetim_kalem: ham.yas?.denetim_kalem ?? null,
+    },
+    hatalar: {
+      ai_job_hata: ham.hatalar?.ai_job_hata ?? 0,
+      gate_gorev_hata: ham.hatalar?.gate_gorev_hata ?? 0,
+      denetim_kalem_hata: ham.hatalar?.denetim_kalem_hata ?? 0,
+      dagitim_hata: ham.hatalar?.dagitim_hata ?? 0,
+      gate_gorev_ornekleri: ham.hatalar?.gate_gorev_ornekleri ?? [],
+      denetim_kalem_ornekleri: ham.hatalar?.denetim_kalem_ornekleri ?? [],
+    },
+    calisanlar: (ham.calisanlar ?? []).map((c) => ({
+      worker_id: c?.worker_id ?? "bilinmeyen",
+      tur: c?.tur ?? "",
+      kuyruk: c?.kuyruk ?? null,
+      model: c?.model ?? null,
+      durum: c?.durum ?? "",
+      islenen: c?.islenen ?? 0,
+      son_mesaj: c?.son_mesaj ?? null,
+      guncellendi_at: c?.guncellendi_at ?? null,
+      canli: c?.canli === true,
+    })),
+  }
 }
 
 export function mapOperasyonSagligi(raw: unknown): OperasyonSagligi | null {

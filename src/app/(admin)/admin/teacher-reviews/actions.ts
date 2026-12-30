@@ -85,6 +85,30 @@ export async function decideTeacherReviewAction(
   const supabase =
     await createClient();
 
+  // AK-17: eylem artık kendi yetki kapısını taşıyor (kabuğa güvenmez):
+  // oturum + questions.approve. Başarısızlıkta jenerik Türkçe metin —
+  // ham hata ayrıntısı kullanıcıya sızmaz.
+  {
+    const { data: userData } =
+      await supabase.auth.getUser();
+    if (!userData.user) {
+      throw new Error(
+        "Oturum bulunamadı. Lütfen tekrar giriş yapın.",
+      );
+    }
+    const { data: allowed } = await (
+      supabase.rpc as unknown as (
+        fn: "teacher_review_admin_has_permission",
+        args: { p_permission_code: string },
+      ) => Promise<{ data: boolean | null; error: unknown }>
+    )("teacher_review_admin_has_permission", {
+      p_permission_code: "questions.approve",
+    });
+    if (allowed !== true) {
+      throw new Error("Bu işlem için yetkiniz yok.");
+    }
+  }
+
   const {
     data: userData,
     error: userError,
@@ -130,8 +154,15 @@ export async function decideTeacherReviewAction(
     );
 
   if (error) {
+    // AK-17: ham Postgres/RLS metni kullanıcıya gösterilmez; RPC'nin
+    // permission-check hatası da buraya düşer. Ayrıntı sunucu günlüğünde.
+    console.error("decideTeacherReviewAction RPC hatası", {
+      reviewRunId,
+      decision,
+      code: (error as { code?: string }).code,
+    });
     throw new Error(
-      `Teacher Review kararı kaydedilemedi: ${error.message}`,
+      "Karar kaydedilemedi. Lütfen tekrar deneyin; sorun sürerse yöneticinize bildirin.",
     );
   }
 

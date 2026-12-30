@@ -20,6 +20,13 @@ export const ADMIN_NAV_PERMISSION_REQUIREMENTS: Readonly<
     mode: "any",
     codes: ["ai.manage", "questions.approve"],
   },
+  // Liste sayfası ve detay RPC'leri (list_question_generation_requests,
+  // admin_uretim_talep_detay) ai.manage VEYA questions.approve ister;
+  // menü eşlemesi RPC sözleşmesiyle birebir aynıdır.
+  "/admin/uretim-talepleri": {
+    mode: "any",
+    codes: ["ai.manage", "questions.approve"],
+  },
   "/admin/academic-calendar": {
     mode: "all",
     codes: ["calendar.manage"],

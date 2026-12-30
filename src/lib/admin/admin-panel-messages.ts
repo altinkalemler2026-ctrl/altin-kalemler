@@ -28,26 +28,44 @@ export const ADMIN_DASHBOARD_MESSAGES = {
     "Bu metrik şu an okunamıyor. Veri erişimi bu ölçümü desteklemiyor.",
   usersCount: "Toplam kullanıcı",
   navTitle: "Bölümler",
+  // --- AK-17 Yönetici Özeti bölümleri ---
+  pipelineTitle: "Aday paketleri boru hattı",
+  pipelinePageHint:
+    "Dağılım, sıralı listenin ilk sayfasındaki paketler üzerinden hesaplanır; toplam paket sayısı ayrı gösterilir.",
+  pipelineUnavailable:
+    "Paket verisi şu anda okunamıyor. Aday Soru Paketleri sayfası ayrıca denenebilir.",
+  operasyonSectionTitle: "Operasyon durumu",
+  operasyonHiddenHint:
+    "Operasyon Sağlığı görünümü bu rol için kapalıdır (ai.manage / questions.approve / audit.view gerekir).",
+  operasyonQueue: "Kuyruk",
+  operasyonQueueState: "Durum",
+  operasyonErrorCount: "Son 24 saat hata",
+  operasyonDeadWorker: "Bayat çalışan",
+  operasyonOk: "Operasyon akışı normal görünüyor.",
+  auditDigestTitle: "Son yönetici işlemleri",
+  auditDigestHint:
+    "Denetim kaydından son kayıtlar; tamamı Denetim Kaydı sayfasındadır.",
+  auditDigestHidden:
+    "Denetim kaydı bu rol için kapalıdır (audit.view gerekir).",
+  vaultFillTitle: "Haftalık kasa doluluk görünümü",
+  vaultFillUnavailable:
+    "Kasa doluluğunu sınıf × ders kırılımında özetleyen sunucu ucu bulunmuyor; bu bölüm backend kararı bekliyor. Aday bazlı hedef kasa durumu Aday Soru Paketleri > aday detayından izlenebilir.",
+  slaTitle: "İnceleme SLA ve iş yükü",
+  slaUnavailable:
+    "Kuyruk yaşı ve inceleme sürelerini özetleyen toplu sayım ucu bulunmuyor; bu bölüm backend kararı bekliyor. Aşama bazlı bekleyen sayıları Operasyon Sağlığı ve Üretim Talepleri ekranlarındadır.",
+  sectionBackNote: "Bu bölüm salt okunurdur; işlem ilgili ekranlardan yürütülür.",
 } as const
 
+// AK-17: Yalnız gerçekte var olan rotalar listelenir. "Üretim Planlayıcı"
+// ve "Haftalık Kasa Görünümü" hedefleri hiçbir sayfaya karşılık gelmiyordu
+// (404); rotalar eklendiğinde buraya geri alınır. Ölü bağlantı testi
+// (admin-nav.test.ts) ADMIN_NAV_ITEMS ile app/(admin) rotalarını doğrular.
 export const ADMIN_NAV_ITEMS = [
-  {
-    title: "Üretim Planlayıcı",
-    description:
-      "Kasa stok ihtiyacını önizleyin ve üretim kapsamını seçin (salt-okunur önizleme).",
-    href: "/admin/uretim-planlayici",
-  },
   {
     title: "Üretim Talepleri",
     description:
       "Üretim taleplerinin onay, dağıtım, iş ve paket durumlarını izleyin (salt okunur).",
     href: "/admin/uretim-talepleri",
-  },
-  {
-    title: "Haftalık Kasa Görünümü",
-    description:
-      "Akademik yıl → sınıf → ders → hafta → Kolay/Orta/Zor kasa görünümü (salt okunur).",
-    href: "/admin/haftalik-kasa",
   },
   {
     title: "Soru Bankası",
@@ -113,7 +131,50 @@ export const ADMIN_URETIM_TALEPLERI_MESSAGES = {
   noPermission: "Bu listeyi görüntülemek için gerekli yetkiniz yok.",
   loadError: "Talep listesi şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
   backToAdmin: "Panele dön",
-  openPlanner: "Üretim Planlayıcı",
+  // --- AK-17 liste görünümü ---
+  listSubtitle:
+    "Talep → onay → dağıtım → iş → paket bağlantılarının tek ekranlık izlemesi. Salt okunur; onay ve aktarım ilgili ekranlardadır.",
+  listIntro:
+    "Yukarı akışta üretici/planlama ekranı bulunmadığından listeleme yalnız var olan kayıtları gösterir (sunucu limiti uygulanır).",
+  tableTitle: "Talepler",
+  colTalep: "Talep",
+  colDurum: "Durum",
+  colUretim: "Üretim",
+  colDagitim: "Dağıtım",
+  colIz: "İş / Paket",
+  colTarih: "Oluşturma / Güncelleme",
+  detayLink: "Detay",
+  istenen: "İstenen",
+  alinan: "Alınan",
+  kalan: "Kalan",
+  isDurumu: "İş",
+  paket: "Paket",
+  paketVar: "bağlı",
+  paketYok: "yok",
+  uraticiBilinmiyor: "Bilinmiyor",
+  uraticiHarici: "Harici üretici (toplu paket)",
+  uraticiDahili: "Dahili AI üretici",
+  dagitimHarici: "Harici üretim",
+  dagitimDahili: "Dahili AI",
+  // Bilinen durum sözcük dağarcığı; bilinmeyen değer ham hâliyle gösterilir
+  // (proje sözleşmesi: sahte durum üretilmez).
+  durumLabels: {
+    draft: "Taslak",
+    pending_approval: "Onay bekliyor",
+    approved: "Onaylandı",
+    rejected: "Reddedildi",
+    cancelled: "İptal edildi",
+    dispatched: "Dağıtıldı",
+    in_production: "Üretimde",
+    completed: "Tamamlandı",
+    queued: "Sırada",
+    running: "Çalışıyor",
+    succeeded: "Başarılı",
+    failed: "Başarısız",
+    received: "Alındı",
+    validating: "Doğrulanıyor",
+    validated: "Doğrulandı",
+  } as Record<string, string>,
 } as const
 
 export const ADMIN_QUESTIONS_MESSAGES = {
