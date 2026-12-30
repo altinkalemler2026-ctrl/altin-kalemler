@@ -74,6 +74,7 @@ export async function selectAvatarAction(
     const data = await selectOwnAvatar(supabase, rawCode)
     revalidatePath("/profile")
     revalidatePath("/dashboard")
+    revalidatePath("/dolap")
     return { ok: true, data }
   } catch (error) {
     if (error instanceof ProfileServiceError) {
