@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation"
 
-import StudentNav from "@/components/student/StudentNav"
+import AkademiNav from "@/components/student/AkademiNav"
 import { ThemeProvider } from "@/lib/ui/theme-context"
 import { createClient } from "@/lib/supabase/server"
 
@@ -51,12 +51,13 @@ export default async function StudentLayout({
   return (
     <ThemeProvider>
       <div className="flex min-h-full flex-col">
-        <StudentNav
+        <AkademiNav
           nickname={profile?.nickname ?? "öğrenci"}
           logout={logout}
         />
 
-        <div className="flex-1 pb-20 sm:pb-0">{children}</div>
+        {/* Yan panel lg+; alt nav <lg. İçerik her iki kabuğundan da taşmaz. */}
+        <div className="flex-1 pb-20 lg:pb-0 lg:pl-20 xl:pl-60">{children}</div>
       </div>
     </ThemeProvider>
   )

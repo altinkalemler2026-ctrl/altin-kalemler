@@ -16,8 +16,10 @@ import { describe, expect, it } from "vitest"
 import {
   DAILY_GOAL_ATTEMPTS,
   REASON_LABELS,
+  academySectionName,
   computeDailyGoal,
   computeOutcomeProgress,
+  computeSubjectRegions,
   topRepeatSuggestion,
 } from "./StudentHome"
 import StudentHome from "./StudentHome"
@@ -281,5 +283,101 @@ describe("StudentHome — durumlar", () => {
     expect(
       screen.getByRole("link", { name: "Bu konuda çalış" })
     ).toHaveAttribute("href", "/training")
+  })
+})
+
+describe("computeSubjectRegions", () => {
+  it("gerçek outcome satırlarından ders bölgesi türetir", () => {
+    const regions = computeSubjectRegions([
+      outcomeRow({ subjectId: "s1", subjectName: "Matematik", total: 10, successRate: 80 }),
+      outcomeRow({ subjectId: "s1", subjectName: "Matematik", total: 5, successRate: 60 }),
+    ])
+
+    expect(regions).toEqual([
+      {
+        subjectId: "s1",
+        subjectName: "Matematik",
+        outcomeCount: 2,
+        attemptedCount: 2,
+        averageSuccessRate: 70,
+      },
+    ])
+  })
+
+  it("deneme yoksa ortalama null döner; sahte yüzde üretilmez", () => {
+    const regions = computeSubjectRegions([
+      outcomeRow({ subjectId: "s2", subjectName: "Fizik", total: 0 }),
+    ])
+
+    expect(regions[0].averageSuccessRate).toBeNull()
+  })
+
+  it("akademi bölüm adı gerçek ders adından türetilir", () => {
+    expect(academySectionName("Matematik")).toBe("Matematik Atölyesi")
+    expect(academySectionName("Bilinmeyen Ders")).toBe("Bilinmeyen Ders Bölümü")
+  })
+})
+
+describe("StudentHome — Ders Bölgeleri", () => {
+  it("bölge kartı gerçek /training/[subjectId] rotasına bağlanır", () => {
+    renderHome({
+      outcomeRows: [
+        outcomeRow({ subjectId: "s1", subjectName: "Matematik", total: 10, successRate: 80 }),
+      ],
+    })
+
+    expect(
+      screen.getByRole("link", { name: /Matematik Atölyesi/ })
+    ).toHaveAttribute("href", "/training/s1")
+    expect(screen.getByText(/Ortalama başarı %80/)).toBeInTheDocument()
+  })
+
+  it("deneme olmayan ders 'Henüz başlanmadı' gösterir", () => {
+    renderHome({
+      outcomeRows: [outcomeRow({ subjectId: "s2", subjectName: "Fizik", total: 0 })],
+    })
+
+    expect(screen.getByText("Henüz başlanmadı")).toBeInTheDocument()
+  })
+
+  it("hiç ders verisi yoksa görsel boş durum ve gerçek CTA gösterilir", () => {
+    renderHome()
+
+    expect(
+      screen.getByText("Bölgeler henüz keşfedilmedi")
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "Bölümleri keşfet" })
+    ).toHaveAttribute("href", "/training")
+  })
+})
+
+describe("StudentHome — arena bağlantıları", () => {
+  it("üç arena kartı gerçek rotalara gider", () => {
+    renderHome()
+
+    expect(
+      screen.getByRole("link", { name: /Antrenmana Başla/ })
+    ).toHaveAttribute("href", "/training")
+    expect(
+      screen.getByRole("link", { name: /Tekrar Arenası/ })
+    ).toHaveAttribute("href", "/tekrar")
+    expect(
+      screen.getByRole("link", { name: /Yarışma Stadyumu/ })
+    ).toHaveAttribute("href", "/competition")
+  })
+
+  it("yarışma/lig/rozet kartları varlık iddiası içermez, gerçek rota linkler", () => {
+    renderHome()
+
+    expect(
+      screen.getByRole("link", { name: /Yarışmaya Katıl/ })
+    ).toHaveAttribute("href", "/competition")
+    expect(
+      screen.getByRole("link", { name: /Ligimi gör/ })
+    ).toHaveAttribute("href", "/league")
+    expect(
+      screen.getByRole("link", { name: /Rozet Duvarı/ })
+    ).toHaveAttribute("href", "/rozetler")
   })
 })
