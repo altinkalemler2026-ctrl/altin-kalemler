@@ -8,9 +8,8 @@ import {
   groupBulkCandidates,
   mapBulkStatusSnapshot,
 } from "@/lib/admin/bulk-gate-control"
+import AdayHavuzu from "./AdayHavuzu"
 import BulkControlPanel from "./BulkControlPanel"
-import BulkDuzeltmePanel from "./BulkDuzeltmePanel"
-import BulkKasaTransferPanel from "./BulkKasaTransferPanel"
 import BulkReadinessPanel from "./BulkReadinessPanel"
 import BulkResultList from "./BulkResultList"
 import HumanReviewPanel from "./HumanReviewPanel"
@@ -190,22 +189,13 @@ export default async function CandidateBatchBulkPage({
         taskPage={Math.max(1, Number(firstValue(query.taskPage) ?? "1") || 1)}
       />
 
-      {/* AK-BULK-KASA-01 — seçili adayları kendi hedef haftalık kasalarına
-          toplu aktarım (178 hedef çözücü + 171 yerleşim kapıları; Önizle →
-          tek tıklama; belirsiz aday gerekçesiyle bekler, mükerrer
-          yerleşim sıfır artış döner) */}
-      <BulkKasaTransferPanel
-        batchId={id}
-        candidates={snapshot.candidates}
-      />
-
-      {/* AK-BULK-DUZELTME-01 — denetimde geçmeyen adayları mevcut 173
-          düzeltme kuyruğuna toplu gönderme (aday başına TEK açık istek;
-          tekrar gönderim mevcut göreve döner) */}
-      <BulkDuzeltmePanel
-        batchId={id}
-        candidates={snapshot.candidates}
-      />
+      {/* AK-17 — İçerik Üretim Stüdyosu: kasa aktarımı (AK-BULK-KASA-01,
+          178 hedef çözücü + 171 yerleşim kapıları) ve düzeltme kuyruğu
+          (AK-BULK-DUZELTME-01, aday başına TEK açık istek) artık TEK aday
+          havuzunu ve ortak seçim kümesini paylaşıyor. Her panel kendi
+          Önizle → tek yazma noktası akışını aynen korur; belirsiz aday
+          gerekçesiyle bekler, mükerrer yerleşim sıfır artış döner. */}
+      <AdayHavuzu batchId={id} candidates={snapshot.candidates} />
 
       <section className="space-y-4">
         <h2 className="text-base font-semibold text-slate-900">Sonuç listesi</h2>

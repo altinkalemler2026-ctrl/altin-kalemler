@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import ConfirmSubmit from "@/components/admin/ConfirmSubmit";
 import { decideTeacherReviewAction } from "./actions";
 
 type ReviewRunRow = {
@@ -110,6 +112,31 @@ export default async function TeacherReviewsPage() {
   const supabase =
     await createClient();
 
+  // AK-17: Sayfa, kabuk korumasını artık kendisi de uygular (fail-closed):
+  // oturum yoksa /login, questions.view yoksa /dashboard. Daha önce yalnız
+  // layout + RLS'e güveniliyordu; yazma düğmeleri giriş yapılmış herhangi
+  // bir kullanıcıya görünüyordu.
+  const { data: userData, error: userError } =
+    await supabase.auth.getUser();
+  if (userError || !userData.user) {
+    redirect("/login");
+  }
+  {
+    const rpc = supabase.rpc.bind(
+      supabase,
+    ) as unknown as (
+      fn: "teacher_review_admin_has_permission",
+      args: { p_permission_code: string },
+    ) => Promise<{ data: boolean | null; error: unknown }>
+    const { data: canView, error: permError } =
+      await rpc("teacher_review_admin_has_permission", {
+        p_permission_code: "questions.view",
+      });
+    if (permError || canView !== true) {
+      redirect("/dashboard");
+    }
+  }
+
   const db =
     supabase as unknown as SupabaseUntyped;
 
@@ -150,8 +177,8 @@ export default async function TeacherReviewsPage() {
     );
 
   if (runError) {
-    throw new Error(
-      `Teacher Review listesi alınamadı: ${runError.message}`,
+    return HataEkrani(
+      "İnceleme kuyruğu şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
     );
   }
 
@@ -228,8 +255,8 @@ export default async function TeacherReviewsPage() {
     );
 
   if (stagingError) {
-    throw new Error(
-      `Staging soruları alınamadı: ${stagingError.message}`,
+    return HataEkrani(
+      "Soru içerikleri şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
     );
   }
 
@@ -257,8 +284,8 @@ export default async function TeacherReviewsPage() {
     );
 
   if (subjectError) {
-    throw new Error(
-      `Ders bilgileri alınamadı: ${subjectError.message}`,
+    return HataEkrani(
+      "Ders bilgileri şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
     );
   }
 
@@ -301,8 +328,8 @@ export default async function TeacherReviewsPage() {
     );
 
   if (proposalError) {
-    throw new Error(
-      `Düzeltme önerileri alınamadı: ${proposalError.message}`,
+    return HataEkrani(
+      "Düzeltme önerileri şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
     );
   }
 
@@ -338,8 +365,8 @@ export default async function TeacherReviewsPage() {
     );
 
   if (issueError) {
-    throw new Error(
-      `Teacher Review hataları alınamadı: ${issueError.message}`,
+    return HataEkrani(
+      "İnceleme bulguları şu anda okunamadı. Lütfen daha sonra tekrar deneyin.",
     );
   }
 
@@ -435,16 +462,20 @@ export default async function TeacherReviewsPage() {
                           : "Sınıf bilgisi yok"}
                       </h2>
 
-                      <p className="mt-1 text-xs text-gray-500">
-                        Run:
-                        {" "}
-                        {run.id}
+                      <p
+                        className="mt-1 text-xs text-gray-500"
+                        title={`Teknik tanımlayıcı: ${run.id}`}
+                      >
+                        Kayıt: {run.id.slice(0, 8)}…
                       </p>
                     </div>
 
                     <div className="flex gap-2">
-                      <span className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-800">
-                        {run.overall_risk_level}
+                      <span
+                        className="rounded-full bg-amber-100 px-3 py-1 text-sm font-medium text-amber-800"
+                        title={run.overall_risk_level}
+                      >
+                        Risk: {riskEtiketi(run.overall_risk_level)}
                       </span>
 
                       <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-medium text-blue-800">
@@ -510,7 +541,7 @@ export default async function TeacherReviewsPage() {
                               <div className="font-semibold text-red-900">
                                 {issue.issue_code}
                                 {" · "}
-                                {issue.severity}
+                                {onemEtiketi(issue.severity)}
                               </div>
 
                               <p className="mt-1 text-sm text-red-800">
@@ -569,8 +600,11 @@ export default async function TeacherReviewsPage() {
                             Durum
                           </span>
 
-                          <div className="font-semibold text-emerald-800">
-                            {proposal.status}
+                          <div
+                            className="font-semibold text-emerald-800"
+                            title={proposal.status}
+                          >
+                            {oneriDurumEtiketi(proposal.status)}
                           </div>
                         </div>
                       </div>
@@ -633,14 +667,14 @@ export default async function TeacherReviewsPage() {
                           Revizyon İste
                         </button>
 
-                        <button
-                          type="submit"
+                        <ConfirmSubmit
                           name="decision"
                           value="rejected"
-                          className="rounded-xl bg-red-700 px-5 py-3 font-semibold text-white hover:bg-red-800"
-                        >
-                          Reddet
-                        </button>
+                          label="Reddet"
+                          confirmLabel="Reddi Onayla"
+                          danger
+                          className="min-h-11 rounded-xl bg-red-700 px-5 py-3 font-semibold text-white hover:bg-red-800"
+                        />
                       </div>
                     </form>
                   </div>
@@ -652,4 +686,58 @@ export default async function TeacherReviewsPage() {
       </div>
     </main>
   );
+}
+// --- AK-17 yardımcıları: güvenli hata ekranı + Türkçe enum etiketleri ---
+// Ham Supabase hata metni kullanıcıya gösterilmez; projenin "bilinmeyen
+// değer sahte üretilmeden gösterilir" sözleşmesi korunur.
+
+function HataEkrani(mesaj: string) {
+  return (
+    <main className="min-h-screen bg-gray-50 p-6 sm:p-10">
+      <div className="mx-auto max-w-3xl">
+        <div
+          role="alert"
+          className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm"
+        >
+          <h1 className="text-2xl font-bold text-gray-900">
+            Öğretmen İncelemeleri
+          </h1>
+          <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-6 py-4 text-sm text-amber-900">
+            {mesaj}
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function riskEtiketi(deger: string): string {
+  const l: Record<string, string> = {
+    low: "Düşük",
+    medium: "Orta",
+    high: "Yüksek",
+    critical: "Kritik",
+  };
+  return l[deger?.toLowerCase()] ?? deger;
+}
+
+function onemEtiketi(deger: string): string {
+  const l: Record<string, string> = {
+    low: "düşük önem",
+    medium: "orta önem",
+    high: "yüksek önem",
+    critical: "kritik önem",
+  };
+  return l[deger?.toLowerCase()] ?? deger;
+}
+
+function oneriDurumEtiketi(deger: string): string {
+  const l: Record<string, string> = {
+    drafted: "Taslak hazır",
+    recheck_passed: "Yeniden kontrol geçti",
+    recheck_failed: "Yeniden kontrol takıldı",
+    applied_to_staging: "İçeriğe uygulandı",
+    rejected: "Reddedildi",
+  };
+  return l[deger?.toLowerCase()] ?? deger;
 }

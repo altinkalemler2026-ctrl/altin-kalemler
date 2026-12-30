@@ -182,8 +182,13 @@ describe("AdminLayout — yetkili yönetici menü kabuğu", () => {
     await renderLayout(<div>CHILD_MARKER</div>)
 
     expect(AdminNavMock).toHaveBeenCalledTimes(1)
+    // AK-17: /admin/uretim-talepleri artık merkezi admin-nav'da eşlenmiş
+    // GERÇEK bir rotadır (ai.manage ∨ questions.approve — liste/detay RPC
+    // sözleşmesiyle birebir). Tam yöneticide menü sırası ADMIN_NAV_ITEMS
+    // sırasını izler.
     expect(itemHrefs()).toEqual([
       "/admin",
+      "/admin/uretim-talepleri",
       "/admin/questions",
       "/admin/candidate-batches",
       "/admin/academic-calendar",
@@ -197,7 +202,7 @@ describe("AdminLayout — yetkili yönetici menü kabuğu", () => {
     expect(navProps()?.userLabel).toBe("admin@altinkalem.test")
   })
 
-  it("yalnız questions.view ile home + Soru Bankası + Öğretmen İncelemeleri gösterilir", async () => {
+  it("questions.view + questions.approve (inceleyen rol): home + inceleme ve üretim rotaları", async () => {
     mockAuthenticated()
     mockPermissionSet({
       "questions.view": true,
@@ -206,13 +211,27 @@ describe("AdminLayout — yetkili yönetici menü kabuğu", () => {
 
     await renderLayout(<div>CHILD_MARKER</div>)
 
+    // Sözleşme: /admin/uretim-talepleri ve /admin/operasyon
+    // ai.manage ∨ questions.approve ∨ (operasyon: ∨ audit.view) ister.
+    // Bu rolde questions.approve VAR → ikisi de görünür. Yalnız
+    // questions.view olan rolde (aşağıdaki test) ikisi de GİZLİ kalır.
     expect(itemHrefs()).toEqual([
       "/admin",
+      "/admin/uretim-talepleri",
       "/admin/questions",
       "/admin/candidate-batches",
       "/admin/teacher-reviews",
       "/admin/operasyon",
     ])
+  })
+
+  it("yalnız questions.view: uretim-talepleri ve operasyon GİZLİ (fail-closed)", async () => {
+    mockAuthenticated()
+    mockPermissionSet({ "questions.view": true })
+
+    await renderLayout(<div>CHILD_MARKER</div>)
+
+    expect(itemHrefs()).toEqual(["/admin", "/admin/questions", "/admin/teacher-reviews"])
   })
 
   it("bir rota izin hatasında o bağlantı menüden gizlenir (fail-closed)", async () => {

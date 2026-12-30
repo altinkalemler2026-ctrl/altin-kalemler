@@ -33,6 +33,15 @@ import {
 export interface BulkDuzeltmePanelProps {
   batchId: string
   candidates: BulkCandidateRow[]
+
+  /** AK-17: ortak aday havuzundan gelen seçim kümesi; verilmezse panel
+   *  kendi seçim state'ini tutar. */
+  selected?: string[]
+  onSelectionChange?: (ids: string[]) => void
+  /** AK-17: sayfadaki ortak havuz seçimi üstlendiğinde panelin kendi
+   *  seçim tablosu gizlenir; yazma akışı (önizle→uygula / not→gönder)
+   *  aynı kalır ve tüm seçili adayları kapsar. */
+  hideSelectionTable?: boolean
 }
 
 /** Panelin varsayılan listesi: denetimde geçmeyen adaylar. */
@@ -67,11 +76,30 @@ function generateSubmissionKey(): string {
 export default function BulkDuzeltmePanel({
   batchId,
   candidates,
+  selected: externalSelected,
+  onSelectionChange,
+  hideSelectionTable,
 }: BulkDuzeltmePanelProps) {
   const [scope, setScope] = useState<"failing" | "all">("failing")
   const [subjectFilter, setSubjectFilter] = useState<string>("")
   const [gradeFilter, setGradeFilter] = useState<string>("")
-  const [selected, setSelected] = useState<string[]>([])
+  // AK-17: sayfadaki ortak aday havuzu seçimi dışarıdan verildiğinde panel
+  // dış state'i kullanır; verilmezse kendi state'ini korur (mevcut
+  // kullanım/testler değişmez).
+  const [innerSelected, setInnerSelected] = useState<string[]>([])
+  const selected = externalSelected ?? innerSelected
+  function setSelected(
+    next: string[] | ((prev: string[]) => string[]),
+  ) {
+    if (onSelectionChange) {
+      onSelectionChange(
+        typeof next === "function" ? next(selected) : next,
+      )
+    } else {
+      setInnerSelected(next)
+    }
+  }
+
   const [note, setNote] = useState("")
   const [submissionKey] = useState<string>(() => generateSubmissionKey())
   const [result, setResult] = useState<BulkDuzeltmeResult | null>(null)
@@ -170,6 +198,7 @@ export default function BulkDuzeltmePanel({
       </div>
 
       {/* Kapsam + filtreler + seçim -------------------------------------- */}
+      {!hideSelectionTable && (
       <fieldset className="space-y-2 rounded-xl border border-gray-200 p-4">
         <legend className="px-1 text-sm font-semibold text-gray-900">
           Aday seçimi ({selected.length} seçili)
@@ -291,6 +320,7 @@ export default function BulkDuzeltmePanel({
           )}
         </ul>
       </fieldset>
+      )}
 
       {/* Not + gönderim ---------------------------------------------------- */}
       <fieldset className="space-y-3 rounded-xl border border-gray-200 p-4">

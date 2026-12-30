@@ -189,11 +189,14 @@ export default function UretimTalepDetayView({
               >
                 Aday soru paketleri
               </Link>
+              {/* AK-17: "Üretim Planlayıcı" rotası hiç var olmadı (404);
+                  planlama ekranı backend kararı bekliyor. Ölü link yerine
+                  var olan talep listesi gösterilir. */}
               <Link
-                href="/admin/uretim-planlayici"
+                href="/admin/uretim-talepleri"
                 className="inline-flex min-h-11 items-center rounded-xl border border-gray-200 px-4 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
               >
-                Üretim Planlayıcı
+                Üretim Talepleri listesi
               </Link>
             </div>
           </section>

@@ -169,12 +169,12 @@ export default async function HumanReviewPanel({
   return (
     <section
       aria-labelledby="human-review-heading"
-      className="mt-6 rounded-lg border border-neutral-800 p-4"
+      className="mt-6 rounded-lg border border-slate-200 p-4"
     >
       <h2 id="human-review-heading" className="text-lg font-semibold">
         İnsan İnceleme Görevleri
       </h2>
-      <p className="mt-2 text-sm text-neutral-400">
+      <p className="mt-2 text-sm text-slate-600">
         Çözüm Süresi ve Özgünlük kapılarının bekleyen bağımsız inceleme
         görevleri burada izlenir. Atama yalnız görevi gösterir; gerçek
         ölçüm ve taramalar aday sayfasındaki mevcut formlarla, ayrı
@@ -196,9 +196,9 @@ export default async function HumanReviewPanel({
           ].map((item) => (
             <div
               key={item.term}
-              className="rounded border border-neutral-700 p-2"
+              className="rounded border border-slate-300 p-2"
             >
-              <dt className="text-xs text-neutral-400">{item.term}</dt>
+              <dt className="text-xs text-slate-600">{item.term}</dt>
               <dd className="text-lg font-semibold">{item.value}</dd>
             </div>
           ))}
@@ -227,7 +227,7 @@ export default async function HumanReviewPanel({
           <div className="mt-2 overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
-                <tr className="border-b border-neutral-700 text-left text-xs text-neutral-400">
+                <tr className="border-b border-slate-300 text-left text-xs text-slate-600">
                   <th className="py-2 pr-3">Aday</th>
                   <th className="py-2 pr-3">Kapı</th>
                   <th className="py-2 pr-3">Slot</th>
@@ -240,7 +240,7 @@ export default async function HumanReviewPanel({
                 {taskRows.map((row) => (
                   <tr
                     key={row.assignmentId}
-                    className="border-b border-neutral-800"
+                    className="border-b border-slate-200"
                   >
                     <td className="py-2 pr-3">
                       <Link
@@ -274,18 +274,18 @@ export default async function HumanReviewPanel({
               {tasks.page > 1 && (
                 <Link
                   href={`/admin/candidate-batches/${batchId}/adaylar?taskPage=${tasks.page - 1}`}
-                  className="min-h-[44px] rounded-md border border-neutral-700 px-3 py-2"
+                  className="min-h-[44px] rounded-md border border-slate-300 px-3 py-2"
                 >
                   Önceki
                 </Link>
               )}
-              <span className="text-neutral-400">
+              <span className="text-slate-600">
                 Sayfa {tasks.page} / {totalPages} ({tasks.total} görev)
               </span>
               {tasks.page < totalPages && (
                 <Link
                   href={`/admin/candidate-batches/${batchId}/adaylar?taskPage=${tasks.page + 1}`}
-                  className="min-h-[44px] rounded-md border border-neutral-700 px-3 py-2"
+                  className="min-h-[44px] rounded-md border border-slate-300 px-3 py-2"
                 >
                   Sonraki
                 </Link>
@@ -294,7 +294,7 @@ export default async function HumanReviewPanel({
           )}
         </>
       ) : (
-        <p className="mt-2 text-sm text-neutral-400" role="status">
+        <p className="mt-2 text-sm text-slate-600" role="status">
           Kayıtlı görev yok. Yukarıdan atama yapabilirsiniz.
         </p>
       )}

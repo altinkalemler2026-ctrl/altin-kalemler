@@ -12,6 +12,7 @@ import {
   type YarismaDetay,
 } from "@/lib/admin/yarismalar"
 
+import ConfirmSubmit from "@/components/admin/ConfirmSubmit"
 import { iptalYarismaAction } from "../actions"
 
 const UUID_PATTERN =
@@ -68,12 +69,13 @@ function IptalFormu({ detay }: { detay: YarismaDetay }) {
             className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
           />
         </label>
-        <button
-          type="submit"
+        {/* AK-17: iptal geri alınamaz — tek tıkla gönderilmez, onay adımı ister. */}
+        <ConfirmSubmit
+          label={YARISMA_MESSAGES.cancelConfirmLabel}
+          confirmLabel="Evet, iptal et"
+          danger
           className="rounded bg-red-700 px-4 py-1.5 text-sm text-white hover:bg-red-600"
-        >
-          {YARISMA_MESSAGES.cancelConfirmLabel}
-        </button>
+        />
       </form>
     </section>
   )

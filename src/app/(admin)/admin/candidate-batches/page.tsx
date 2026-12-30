@@ -6,7 +6,10 @@ import {
   listCandidateQuestionBatches,
   type CandidateBatchListItem,
 } from "@/lib/admin/candidate-batches"
-import { ADMIN_CANDIDATE_BATCHES_MESSAGES as M } from "@/lib/admin/admin-panel-messages"
+import {
+  ADMIN_CANDIDATE_BATCHES_MESSAGES as M,
+  ADMIN_DASHBOARD_MESSAGES as DM,
+} from "@/lib/admin/admin-panel-messages"
 import { parsePage } from "@/lib/admin/question-bank"
 
 type SearchParams = Promise<{ page?: string }>
@@ -193,6 +196,68 @@ function BatchRow({ batch }: { batch: CandidateBatchListItem }) {
   )
 }
 
+/**
+ * AK-17 — Boru hattı panosu: sıralı listenin İLK SAYFASINDAKİ paketlerin
+ * gerçek durumlarına göre kolon dağılımı. Sunucuda ek sorgu yoktur;
+ * sayfalama sayfasının kendisi zaten bu satırları çekmiştir. Bu nedenle
+ * pano "sayfa görünümü"dür — toplamı değil, gösterileni temsil eder ve
+ * bunu açıkça söyler.
+ */
+function PipelineBoard({ items }: { items: CandidateBatchListItem[] }) {
+  const columns = new Map<string, CandidateBatchListItem[]>()
+  for (const batch of items) {
+    const key = batch.status ?? ""
+    const list = columns.get(key) ?? []
+    list.push(batch)
+    columns.set(key, list)
+  }
+  const sorted = [...columns.entries()].sort((a, b) => b[1].length - a[1].length)
+  return (
+    <section
+      aria-label={DM.pipelineTitle}
+      className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+    >
+      <h2 className="text-base font-semibold text-slate-900">
+        {DM.pipelineTitle}
+      </h2>
+      <p className="mt-1 text-xs text-slate-500">{DM.pipelinePageHint}</p>
+      <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
+        {sorted.map(([status, list]) => (
+          <div
+            key={status || "bilinmiyor"}
+            className="w-64 shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <StatusBadge status={status || null} />
+              <span className="text-sm font-bold tabular-nums text-slate-700">
+                {list.length}
+              </span>
+            </div>
+            <ul className="mt-2 space-y-2">
+              {list.map((batch) => (
+                <li key={batch.batchId}>
+                  <Link
+                    href={`/admin/candidate-batches/${batch.batchId}`}
+                    className="block rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs hover:border-indigo-300 hover:shadow-sm"
+                  >
+                    <span className="block truncate font-semibold text-indigo-700">
+                      {batch.batchKey || "—"}
+                    </span>
+                    <span className="mt-0.5 block text-slate-500">
+                      {formatCount(batch.counts.totalItems)} aday ·{" "}
+                      {formatCount(batch.counts.insertedItems)} yerleşik
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function PaginationNav({
   page,
   totalPages,
@@ -314,6 +379,10 @@ export default async function AdminCandidateBatchesPage({
               unit={M.packageUnitShort}
             />
           </section>
+        )}
+
+        {result.status === "ok" && result.items.length > 0 && (
+          <PipelineBoard items={result.items} />
         )}
 
         <section

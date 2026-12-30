@@ -6,8 +6,6 @@
  * UretimTalepDetayView'ın fixture testlerini korumak için ayrı dosyadadır.
  */
 
-import Link from "next/link";
-
 import {
   onaylaVeCEOyaGonderAction,
   senkronizeCeoAction,
@@ -68,6 +66,7 @@ export default function PlanCeoBolumu({
   const gorevVerilebilir =
     (detay.durum === "pending_approval" || detay.durum === "approved") &&
     !detay.ceo_task_id;
+  const planBosMu = detay.plan_rows.length === 0;
 
   return (
     <div className="space-y-6">
@@ -140,49 +139,28 @@ export default function PlanCeoBolumu({
         </section>
       ) : null}
 
-      {/* Üretim talimatı + boş şablon indirme (170-B) */}
-      <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-100 px-6 py-4">
-          <h2 className="text-base font-semibold text-gray-900">
-            Üretim talimatı ve soru şablonu
-          </h2>
-        </div>
-        <div className="space-y-3 px-6 py-4">
-          <p className="text-sm text-gray-700">
-            Bu talebin sınıf, ders, hafta, kasa, alt konu, kazanım, zorluk ve
-            adet bilgileriyle doldurulmuş talimat paketini indirin. Paket aynı
-            hâliyle ChatGPT&apos;ye, NotebookLM&apos;e veya uzman öğretmene
-            verilebilir; doldurulan aday paketi{" "}
-            <Link
-              className="font-medium text-indigo-700 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              href="/admin/uretim-talepleri/yukle"
-            >
-              Aday Paketi Yükle
-            </Link>{" "}
-            ekranından geri yüklenir.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <a
-              href={`/admin/uretim-talepleri/${requestId}/uretim-talimati`}
-              className={BUTTON_CLASS}
-            >
-              Üretim talimatı (.md) indir
-            </a>
-            <a
-              href={`/admin/uretim-talepleri/${requestId}/uretim-talimati?format=json`}
-              className={BUTTON_SECONDARY_CLASS}
-            >
-              Talimat (.json) indir
-            </a>
-            <a
-              href={`/admin/uretim-talepleri/${requestId}/uretim-talimati?format=sablon`}
-              className={BUTTON_SECONDARY_CLASS}
-            >
-              Boş soru şablonu (.md) indir
-            </a>
+      {/* AK-17: Üretim talimatı indirme ve aday paketi yükleme bağlantıları
+          hiçbir zaman bir route handler'a bağlanmadı (4/4 ölü link). Veri
+          akışı (dosya indirme/geri yükleme RPC'si) backend kararı bekliyor;
+          ölü bağlantı göstermek yerine plan verisi yukarıdaki tabloda
+          zaten salt okunur sunuluyor. */}
+      {planBosMu ? null : (
+        <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <div className="border-b border-gray-100 px-6 py-4">
+            <h2 className="text-base font-semibold text-gray-900">
+              Üretim talimatı ve soru şablonu
+            </h2>
           </div>
-        </div>
-      </section>
+          <div className="px-6 py-4">
+            <p className="text-sm text-gray-700">
+              Bu talebin plan satırları yukarıdaki tabloda görünüyor. Talimat
+              paketinin dosya olarak indirilmesi ve doldurulan aday paketinin
+              geri yüklenmesi için gereken sunucu uçları henüz tanımlı değildir;
+              bu bağlantılar veri akışı kararlaştırılana kadar sunulmaz.
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* CEO görevi */}
       <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
